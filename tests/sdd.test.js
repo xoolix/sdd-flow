@@ -4190,4 +4190,110 @@ describe("sdd CLI smoke tests", () => {
       expect(consBody).toContain("riesgo residual aceptado");
     });
   });
+
+  describe("AGENTS.md managed skill-routing section (027 T001)", () => {
+    const startMarker = "<!-- sdd:skills:start -->";
+    const endMarker = "<!-- sdd:skills:end -->";
+
+    function fakeHome() {
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), "sdd-home-"));
+      fs.mkdirSync(path.join(home, ".claude", "skills"), { recursive: true });
+      return home;
+    }
+
+    test("update creates AGENTS.md with the managed section when the file is absent", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      const agentsPath = path.join(project, "AGENTS.md");
+      expect(fs.existsSync(agentsPath)).toBe(true);
+      const content = fs.readFileSync(agentsPath, "utf8");
+      expect(content).toContain(startMarker);
+      expect(content).toContain(endMarker);
+      expect(content).toContain(".claude/skills/skill-registry.md");
+      expect(content).toContain(".claude/skills/");
+    });
+
+    test("update appends the managed section to an existing markerless AGENTS.md, leaving the user's bytes untouched", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      const userContent = "# Team Notes\n\nDo not touch this file's prose.\n";
+      fs.writeFileSync(path.join(project, "AGENTS.md"), userContent);
+
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      const content = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+      expect(content.startsWith(userContent)).toBe(true);
+      expect(content).toContain(startMarker);
+      expect(content).toContain(endMarker);
+      expect(content.indexOf(startMarker)).toBeGreaterThan(userContent.length - 1);
+    });
+
+    test("running update twice produces a byte-identical AGENTS.md the second time", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+      const firstRun = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+      const secondRun = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+
+      expect(secondRun).toBe(firstRun);
+    });
+
+    test("a start marker without a matching end marker is left untouched, with a warning printed", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      const malformed = `# Notes\n${startMarker}\nno closing marker here\n`;
+      fs.writeFileSync(path.join(project, "AGENTS.md"), malformed);
+
+      const result = spawnSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      const content = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+      expect(content).toBe(malformed);
+      // This repo's warn() helper (bin/sdd) prints to stdout, matching every other
+      // warn-skip message in cmd_init/cmd_update — not a stderr convention.
+      expect(result.stdout + result.stderr).toMatch(/malformed/i);
+    });
+
+    test("init also creates AGENTS.md with the managed section in a fresh project", () => {
+      const project = makeTempProject();
+
+      execFileSync(sddBin, ["init"], { cwd: project, encoding: "utf8" });
+
+      const agentsPath = path.join(project, "AGENTS.md");
+      expect(fs.existsSync(agentsPath)).toBe(true);
+      const content = fs.readFileSync(agentsPath, "utf8");
+      expect(content).toContain(startMarker);
+      expect(content).toContain(endMarker);
+      expect(content).toContain(".claude/skills/skill-registry.md");
+    });
+  });
 });

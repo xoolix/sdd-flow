@@ -74,6 +74,83 @@ gitignore_claude_md_artifacts() {
   ensure_gitignored "$target" ".claude/CLAUDE.md.backup"
 }
 
+# Markers delimiting the managed skill-routing section in a project's AGENTS.md.
+# Single source of truth so cmd_init/cmd_update/tests never hand-duplicate the literal.
+AGENTS_MD_START_MARKER="<!-- sdd:skills:start -->"
+AGENTS_MD_END_MARKER="<!-- sdd:skills:end -->"
+
+# Minimal pointer body for the managed AGENTS.md section (plan.md D6 — nothing about
+# the SDD git protocol, that's a different concern; just where the rules and skills live).
+agents_md_section_content() {
+  cat <<'EOF'
+Skill routing for this project follows the compact rules in `.claude/skills/skill-registry.md`.
+Canonical skill sources live in `.claude/skills/`.
+Regenerate after adding, updating, or removing a project skill: run `/build-registry`.
+EOF
+}
+
+# Create-or-replace the content between two marker lines in a file, leaving every byte
+# outside the markers untouched. Semantics (plan.md D6):
+#   - file absent            -> created with just the managed section
+#   - neither marker present -> section appended to the end, existing bytes preserved
+#   - both markers present   -> content between them replaced (awk range + mv)
+#   - start present, no end  -> malformed pair; file left untouched, warns, returns 1
+# bash 3.2 safe: no associative arrays, plain string args only. Same code path
+# regardless of --copy vs symlink install — AGENTS.md is a committed plain file.
+write_managed_section() {
+  local target_file="$1" start_marker="$2" end_marker="$3" content="$4"
+  local tmp
+  tmp="$(mktemp "${target_file}.XXXXXX")"
+
+  if [ ! -f "$target_file" ]; then
+    {
+      printf '%s\n' "$start_marker"
+      printf '%s\n' "$content"
+      printf '%s\n' "$end_marker"
+    } > "$tmp"
+    mv "$tmp" "$target_file"
+    return 0
+  fi
+
+  local has_start=false has_end=false
+  grep -qF "$start_marker" "$target_file" && has_start=true
+  grep -qF "$end_marker" "$target_file" && has_end=true
+
+  if $has_start && ! $has_end; then
+    rm -f "$tmp"
+    warn "Malformed managed section in $target_file (start marker without matching end marker) — left untouched"
+    return 1
+  fi
+
+  if ! $has_start && ! $has_end; then
+    cp "$target_file" "$tmp"
+    printf '\n%s\n%s\n%s\n' "$start_marker" "$content" "$end_marker" >> "$tmp"
+    mv "$tmp" "$target_file"
+    return 0
+  fi
+
+  MANAGED_SECTION_CONTENT="$content" awk -v start="$start_marker" -v end="$end_marker" '
+    BEGIN { content = ENVIRON["MANAGED_SECTION_CONTENT"] }
+    $0 == start { print; print content; skip=1; next }
+    $0 == end   { print; skip=0; next }
+    skip == 1   { next }
+    { print }
+  ' "$target_file" > "$tmp"
+  mv "$tmp" "$target_file"
+  return 0
+}
+
+# Write/refresh the managed skill-routing section of a project's AGENTS.md.
+# Shared by cmd_init and cmd_update so the two call sites can never drift.
+write_agents_md_section() {
+  local target="$1"
+  write_managed_section \
+    "$target/AGENTS.md" \
+    "$AGENTS_MD_START_MARKER" \
+    "$AGENTS_MD_END_MARKER" \
+    "$(agents_md_section_content)"
+}
+
 usage() {
   cat <<EOF
 sdd — Spec Driven Development CLI (v${VERSION})
@@ -314,6 +391,11 @@ cmd_init() {
     fi
   fi
 
+  # ── AGENTS.md: managed skill-routing section (create-or-replace, byte-idempotent) ──
+  if write_agents_md_section "$target"; then
+    ok "Created AGENTS.md (managed skill-routing section)"
+  fi
+
   # ── Directory structure ──
   mkdir -p "$target/specs" "$target/research" "$target/docs/adr" "$target/docs/architecture"
   ok "Created specs/, research/, docs/adr/, docs/architecture/"
@@ -525,6 +607,11 @@ cmd_update() {
       fi
     done
     log "Agents: $added added, $updated updated, $unchanged unchanged, $pruned pruned"
+  fi
+
+  # ── AGENTS.md: managed skill-routing section (create-or-replace, byte-idempotent) ──
+  if write_agents_md_section "$target"; then
+    ok "Updated AGENTS.md (managed skill-routing section)"
   fi
 
   ok "Update complete!"
