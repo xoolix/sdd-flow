@@ -793,6 +793,30 @@ cmd_doctor() {
     fi
   fi
 
+  # Check AGENTS.md managed skill-routing section (027 T005, AC6)
+  echo ""
+  log "AGENTS.md:"
+  local agents_md="$target/AGENTS.md"
+  if [ -f "$agents_md" ] && grep -qF "$AGENTS_MD_START_MARKER" "$agents_md"; then
+    ok "  managed skill-routing section present"
+  else
+    warn "  managed skill-routing section — MISSING (run 'sdd update')"
+    : $((issues++))
+  fi
+
+  # Check skill-registry.md freshness (027 T005, AC6) -- delegates to
+  # cmd_registry_check so staleness can never drift from `sdd registry-check`
+  # itself (D5). Exit 0 covers both "fresh" and "no project skills"; only
+  # exit 1 (stale) warns.
+  echo ""
+  log "Registry freshness:"
+  if cmd_registry_check >/dev/null 2>&1; then
+    ok "  skill-registry.md fresh"
+  else
+    warn "  skill-registry.md is stale — run '/build-registry'"
+    : $((issues++))
+  fi
+
   # Check Engram
   echo ""
   log "Engram:"

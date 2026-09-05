@@ -33,7 +33,7 @@
   - touches: .claude/skills/sdd-next/SKILL.md, .claude/skills/sdd-auto/SKILL.md, tests/sdd.test.js (identical-clause pin, T007-style)
   - type: feat
 
-- [ ] **T005 [AFK] `sdd doctor` +2 warnings**: warn when the AGENTS.md managed section is absent and when `sdd registry-check` reports stale, reusing the shared exclusion helper from T002.
+- [x] **T005 [AFK] `sdd doctor` +2 warnings**: warn when the AGENTS.md managed section is absent and when `sdd registry-check` reports stale, reusing the shared exclusion helper from T002.
   - blocked_by: T001, T002
   - verifies: AC6
   - touches: bin/sdd (cmd_doctor), tests/sdd.test.js

@@ -4524,4 +4524,96 @@ describe("sdd CLI smoke tests", () => {
       expect(sddNext).toContain("Suggest the user run `/build-registry` to generate it.");
     });
   });
+
+  describe("sdd doctor +2 warnings (027 T005)", () => {
+    function fakeHome() {
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), "sdd-home-"));
+      fs.mkdirSync(path.join(home, ".claude", "skills"), { recursive: true });
+      return home;
+    }
+
+    function seedSkill(project, name, content) {
+      const dir = path.join(project, ".claude", "skills", name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "SKILL.md"), content);
+    }
+
+    // plan.md D4: mirrors the T002 helper -- obtains the seal grammar from the
+    // CLI's print mode rather than hand-assembling it.
+    function sealFor(project) {
+      return execFileSync(sddBin, ["registry-check", "--seal"], {
+        cwd: project,
+        encoding: "utf8",
+      }).trim();
+    }
+
+    function writeRegistry(project, sealLine) {
+      fs.mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
+      fs.writeFileSync(
+        path.join(project, ".claude", "skills", "skill-registry.md"),
+        `# Skill Registry\n\n${sealLine}\n\n### example\n- rule\n`,
+      );
+    }
+
+    function runDoctor(project, home) {
+      return spawnSync(sddBin, ["doctor"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+    }
+
+    test("warns when the AGENTS.md managed section is absent, without changing doctor's exit convention", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
+
+      const result = runDoctor(project, home);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("managed skill-routing section — MISSING");
+      expect(result.stdout).toContain("sdd update");
+    });
+
+    test("does not warn about the AGENTS.md section or registry staleness once update has run and no project skills exist", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      const result = runDoctor(project, home);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).not.toContain("managed skill-routing section — MISSING");
+      expect(result.stdout).not.toContain("skill-registry.md is stale");
+    });
+
+    test("warns when the registry goes stale after the sealed SKILL.md changes", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      writeRegistry(project, sealFor(project));
+
+      fs.writeFileSync(
+        path.join(project, ".claude", "skills", "alpha", "SKILL.md"),
+        "# Alpha\nrules changed\n",
+      );
+
+      const result = runDoctor(project, home);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("skill-registry.md is stale");
+      expect(result.stdout).toContain("/build-registry");
+    });
+  });
 });
