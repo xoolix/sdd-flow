@@ -166,10 +166,13 @@ Project-specific skills (React, Python, Playwright, etc.) are distilled into **c
 1. User installs skills in `.claude/skills/` (manually, via `npx skills add`, etc.)
 2. User runs `/build-registry` to scan all project skills and generate compact rules
 3. Registry is written to `.claude/skills/skill-registry.md`
-4. Orchestrators (`sdd-next`, `sdd-auto`) read the registry at pipeline start
-5. When launching a phase, they collect compact rules for skills that match that phase
-6. Rules are injected as `## Project Standards (auto-resolved)` in the sub-agent prompt
-7. Sub-agents follow the compact rules — they never read original skill files
+4. `/build-registry` seals a content fingerprint of the scanned skills into the registry header, obtained by running `sdd registry-check --seal` and pasted in verbatim
+5. `/build-registry` also writes inferred rows marked `auto` in skill-map.md's `Source` column for skills with no `applies-to` — editable, and never overwritten once they exist
+6. Orchestrators (`sdd-next`, `sdd-auto`) read the registry at pipeline start
+7. They first run `sdd registry-check`; a stale registry warns once per run and adds a line to the final envelope's `Risks` — it never blocks the pipeline
+8. When launching a phase, they collect compact rules for skills that match that phase
+9. Rules are injected as `## Project Standards (auto-resolved)` in the sub-agent prompt
+10. Sub-agents follow the compact rules — they never read original skill files
 
 ### Phase mapping (priority chain)
 

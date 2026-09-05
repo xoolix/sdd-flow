@@ -4616,4 +4616,43 @@ describe("sdd CLI smoke tests", () => {
       expect(result.stdout).toContain("/build-registry");
     });
   });
+
+  describe("CLAUDE.md 'How it works' covers the seal, auto-rows, and pre-inject registry-check (027 T006)", () => {
+    let claudeMd;
+
+    beforeAll(() => {
+      claudeMd = fs.readFileSync(path.join(repoRoot, ".claude/CLAUDE.md"), "utf8");
+    });
+
+    test("pins the fingerprint-seal item", () => {
+      expect(claudeMd).toContain(
+        "seals a content fingerprint of the scanned skills into the registry header",
+      );
+      expect(claudeMd).toContain("`sdd registry-check --seal`");
+    });
+
+    test("pins the skill-map auto-rows item", () => {
+      expect(claudeMd).toContain(
+        "writes inferred rows marked `auto` in skill-map.md's `Source` column",
+      );
+      expect(claudeMd).toContain("never overwritten once they exist");
+    });
+
+    test("pins the pre-inject registry-check item (runs before phase-rule collection, warns without blocking)", () => {
+      expect(claudeMd).toContain("They first run `sdd registry-check`");
+      expect(claudeMd).toContain("never blocks the pipeline");
+    });
+
+    test("regression-guards the pre-existing How it works items survive verbatim", () => {
+      expect(claudeMd).toContain(
+        "distilled into **compact rules** (5-15 lines per skill) and injected into sub-agents automatically",
+      );
+      expect(claudeMd).toContain(
+        "Rules are injected as `## Project Standards (auto-resolved)` in the sub-agent prompt",
+      );
+      expect(claudeMd).toContain(
+        "Sub-agents follow the compact rules — they never read original skill files",
+      );
+    });
+  });
 });

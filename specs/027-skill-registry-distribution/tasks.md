@@ -41,7 +41,7 @@
 
 ### 3. Validation
 
-- [ ] **T006 [AFK] Docs sync + full-suite purity pass**: CLAUDE.md "How it works" gains 3 items (skill-map auto-write, seal, registry-check) plus a sentence in the skill-map.md section on the `Source: auto` column; confirm bin/sdd stays pure shell (0 non-shell literals removed, titles included) and the full suite (223 existing + new) is green.
+- [x] **T006 [AFK] Docs sync + full-suite purity pass**: CLAUDE.md "How it works" gains 3 items (skill-map auto-write, seal, registry-check) plus a sentence in the skill-map.md section on the `Source: auto` column; confirm bin/sdd stays pure shell (0 non-shell literals removed, titles included) and the full suite (223 existing + new) is green.
   - blocked_by: T001, T002, T003, T004, T005
   - verifies: AC7
   - touches: .claude/CLAUDE.md, tests/sdd.test.js
