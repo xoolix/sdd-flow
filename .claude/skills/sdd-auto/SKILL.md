@@ -39,6 +39,8 @@ If non-empty after stripping flags, use it as the feature-id. Otherwise:
 
 Same as `/sdd-next` Step 2b: read `.claude/skills/skill-registry.md` if it exists. Cache the trigger table and compact rules for the entire pipeline run — no need to re-read on each phase.
 
+On registry load, also run `sdd registry-check` and trust only its exit code — never block or retry the pipeline over it. Exit 1 (stale) prints one visible warning for the whole run naming the differing files from its stderr, and carries one line into the final envelope's `Risks` field: "skill registry stale — run /build-registry". Exit 0 proceeds silently.
+
 ## Step 2: Run pipeline loop
 
 Initialize a **per-task retry tracker**: a map of `task-id → retry_count`, starting empty.
@@ -184,6 +186,7 @@ When the pipeline completes (or is blocked/escalated), output:
 **Final state**: <where the feature is now>
 **Status**: SUCCESS | ESCALATED | BLOCKED
 **Next**: <what to do next, if anything>
+**Risks**: <warnings carried forward from any phase, e.g. "skill registry stale — run /build-registry", or "None">
 ```
 
 If `ESCALATED`, include a diagnostic section with the error output from each failed attempt.

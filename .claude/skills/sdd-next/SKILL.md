@@ -79,6 +79,8 @@ For the phase about to be launched, collect all compact rules from skills whose 
 
 If the registry does not exist, skip this step (no project skills injected). Suggest the user run `/build-registry` to generate it.
 
+On registry load, also run `sdd registry-check` and trust only its exit code — never block or retry the pipeline over it. Exit 1 (stale) prints one visible warning for the whole run naming the differing files from its stderr, and carries one line into the final envelope's `Risks` field: "skill registry stale — run /build-registry". Exit 0 proceeds silently.
+
 ## Step 3: Launch the phase
 
 **Known-orchestrator guard (D-001/D-003 invariant — feature 017)**:

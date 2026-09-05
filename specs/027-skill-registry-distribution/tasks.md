@@ -27,7 +27,7 @@
   - touches: .claude/skills/build-registry/SKILL.md, .claude/CLAUDE.md (skill-map.md format note), tests/sdd.test.js (prose pins)
   - type: feat
 
-- [ ] **T004 [AFK] Orchestrator registry-check clause + sdd-auto Risks field**: add an identical clause to sdd-next Step 2b and sdd-auto Step 1b — on registry load, run `sdd registry-check`; stale → one warning per run plus a `**Risks**` line in the final envelope, never blocking. Add the missing `**Risks**` field to sdd-auto's Final Summary template (Step 3) so AC4 has somewhere to land the line.
+- [x] **T004 [AFK] Orchestrator registry-check clause + sdd-auto Risks field**: add an identical clause to sdd-next Step 2b and sdd-auto Step 1b — on registry load, run `sdd registry-check`; stale → one warning per run plus a `**Risks**` line in the final envelope, never blocking. Add the missing `**Risks**` field to sdd-auto's Final Summary template (Step 3) so AC4 has somewhere to land the line.
   - blocked_by: T002
   - verifies: AC4
   - touches: .claude/skills/sdd-next/SKILL.md, .claude/skills/sdd-auto/SKILL.md, tests/sdd.test.js (identical-clause pin, T007-style)

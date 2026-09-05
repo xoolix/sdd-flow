@@ -4465,4 +4465,63 @@ describe("sdd CLI smoke tests", () => {
       expect(claudeMd).toContain("pruned");
     });
   });
+
+  describe("orchestrator registry-check clause + sdd-auto Risks field (027 T004)", () => {
+    let sddNext;
+    let sddAuto;
+
+    beforeAll(() => {
+      sddNext = fs.readFileSync(path.join(repoRoot, ".claude/skills/sdd-next/SKILL.md"), "utf8");
+      sddAuto = fs.readFileSync(path.join(repoRoot, ".claude/skills/sdd-auto/SKILL.md"), "utf8");
+    });
+
+    // The full sentence, verbatim in both files (plan.md D3) -- the stronger, byte-identical pin.
+    const registryCheckClause =
+      "On registry load, also run `sdd registry-check` and trust only its exit code — never block or " +
+      "retry the pipeline over it. Exit 1 (stale) prints one visible warning for the whole run naming " +
+      "the differing files from its stderr, and carries one line into the final envelope's `Risks` " +
+      'field: "skill registry stale — run /build-registry". Exit 0 proceeds silently.';
+
+    test("the same registry-check clause is present verbatim in both orchestrator files", () => {
+      expect(sddNext).toContain(registryCheckClause);
+      expect(sddAuto).toContain(registryCheckClause);
+    });
+
+    test("the clause sits inside each file's own skill-registry-load section, not merely somewhere in the file", () => {
+      // Second case, a different code path than the presence check above: bound each
+      // file to its own registry-load section (heading-to-heading) and assert the
+      // clause falls inside that slice.
+      const nextStart = sddNext.indexOf("## Step 2b: Load skill registry");
+      const nextEnd = sddNext.indexOf("## Step 3: Launch the phase");
+      expect(nextStart).toBeGreaterThan(-1);
+      expect(nextEnd).toBeGreaterThan(nextStart);
+      expect(sddNext.slice(nextStart, nextEnd)).toContain(registryCheckClause);
+
+      const autoStart = sddAuto.indexOf("## Step 1b: Load skill registry");
+      const autoEnd = sddAuto.indexOf("## Step 2: Run pipeline loop");
+      expect(autoStart).toBeGreaterThan(-1);
+      expect(autoEnd).toBeGreaterThan(autoStart);
+      expect(sddAuto.slice(autoStart, autoEnd)).toContain(registryCheckClause);
+    });
+
+    test("sdd-auto's Final Summary template gains a Risks field, additive after the existing Next field", () => {
+      // Third case: a different facet again -- the envelope template, not the load-section prose.
+      const step3Start = sddAuto.indexOf("## Step 3: Final summary");
+      const step4Start = sddAuto.indexOf("## Step 4: Engram session close");
+      expect(step3Start).toBeGreaterThan(-1);
+      expect(step4Start).toBeGreaterThan(step3Start);
+      const section = sddAuto.slice(step3Start, step4Start);
+      expect(section).toContain("**Risks**:");
+      expect(section.indexOf("**Risks**:")).toBeGreaterThan(section.indexOf("**Next**:"));
+    });
+
+    test("the existing Step 2b/1b wording survives byte-identical alongside the new clause", () => {
+      // Regression guard: the new clause must sit beside, not instead of, the prior sentences.
+      expect(sddAuto).toContain(
+        "Same as `/sdd-next` Step 2b: read `.claude/skills/skill-registry.md` if it exists. Cache the " +
+          "trigger table and compact rules for the entire pipeline run — no need to re-read on each phase.",
+      );
+      expect(sddNext).toContain("Suggest the user run `/build-registry` to generate it.");
+    });
+  });
 });
