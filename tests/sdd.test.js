@@ -4425,4 +4425,44 @@ describe("sdd CLI smoke tests", () => {
       expect(emptySeal).toMatch(/^<!-- sdd:registry-fingerprint v1\s*-->$/);
     });
   });
+
+  describe("build-registry: skill-map auto-rows + fingerprint seal (027 T003)", () => {
+    let buildRegistry;
+    let claudeMd;
+
+    beforeAll(() => {
+      buildRegistry = fs.readFileSync(
+        path.join(repoRoot, ".claude/skills/build-registry/SKILL.md"),
+        "utf8",
+      );
+      claudeMd = fs.readFileSync(path.join(repoRoot, ".claude/CLAUDE.md"), "utf8");
+    });
+
+    test("step 4.5 exists and pins the generation rules (3-column header, skip applies-to, never edit existing rows)", () => {
+      expect(buildRegistry).toContain("4.5. **Write skill-map auto-rows**");
+      expect(buildRegistry).toContain("| Skill | applies-to | Source |");
+      expect(buildRegistry).toContain("never edit an existing row");
+      expect(buildRegistry).toContain("Skills WITH `applies-to` get no row");
+    });
+
+    test("step 4.5 pins the prune rule -- auto rows of deleted skills go, 2-column/human rows stay", () => {
+      expect(buildRegistry).toContain("`Source` cell is `auto`");
+      expect(buildRegistry).toContain("no longer exists under `.claude/skills/`");
+      expect(buildRegistry).toContain("a missing `Source` cell");
+      expect(buildRegistry).toContain("reads as a human row");
+    });
+
+    test("step 5's registry template cites the seal via `sdd registry-check --seal`, pasted verbatim", () => {
+      expect(buildRegistry).toContain("sdd registry-check --seal");
+      expect(buildRegistry).toContain("verbatim");
+      expect(buildRegistry).toContain("sdd:registry-fingerprint");
+    });
+
+    test("CLAUDE.md's skill-map.md section documents the Source column and the auto-row lifecycle", () => {
+      expect(claudeMd).toContain("| Skill | applies-to | Source |");
+      expect(claudeMd).toContain("auto-appends inferred rows marked `auto`");
+      expect(claudeMd).toContain("editing one makes it yours");
+      expect(claudeMd).toContain("pruned");
+    });
+  });
 });

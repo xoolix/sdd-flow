@@ -192,11 +192,13 @@ For skills that need non-default phase mapping, create `.claude/skills/skill-map
 
 ```markdown
 # Skill Map
-| Skill | applies-to |
-|-------|-----------|
-| api-conventions | plan-feature, implement-task |
-| design-system | plan-feature, implement-task, review-feature |
+| Skill | applies-to | Source |
+|-------|-----------|--------|
+| api-conventions | plan-feature, implement-task | |
+| design-system | plan-feature, implement-task, review-feature | |
 ```
+
+`/build-registry` now auto-appends inferred rows marked `auto` in the `Source` column for skills that declare no `applies-to`. These rows are editable like any other — editing one makes it yours, since `/build-registry` never touches a row that already exists — and an `auto` row is pruned once its skill is deleted from `.claude/skills/`.
 
 > ### Choosing a lane
 >

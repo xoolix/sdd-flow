@@ -21,7 +21,7 @@
 
 ### 2. Core implementation
 
-- [ ] **T003 [AFK] build-registry: skill-map auto-rows + fingerprint seal**: new step 4.5 in build-registry/SKILL.md writes rows marked `auto` in the new `Source` column (plan.md D2) for skills with no `applies-to` and no existing row, never edits existing rows, prunes auto rows for deleted skills, skips skills with `applies-to`. Step 5's template gains the seal line obtained by running `sdd registry-check --seal` and pasting it verbatim.
+- [x] **T003 [AFK] build-registry: skill-map auto-rows + fingerprint seal**: new step 4.5 in build-registry/SKILL.md writes rows marked `auto` in the new `Source` column (plan.md D2) for skills with no `applies-to` and no existing row, never edits existing rows, prunes auto rows for deleted skills, skips skills with `applies-to`. Step 5's template gains the seal line obtained by running `sdd registry-check --seal` and pasting it verbatim.
   - blocked_by: none
   - verifies: AC2, AC3
   - touches: .claude/skills/build-registry/SKILL.md, .claude/CLAUDE.md (skill-map.md format note), tests/sdd.test.js (prose pins)
