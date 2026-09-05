@@ -4296,4 +4296,133 @@ describe("sdd CLI smoke tests", () => {
       expect(content).toContain(".claude/skills/skill-registry.md");
     });
   });
+
+  describe("sdd registry-check (027 T002)", () => {
+    function seedSkill(project, name, content) {
+      const dir = path.join(project, ".claude", "skills", name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "SKILL.md"), content);
+    }
+
+    // plan.md D4: build-registry obtains the seal grammar by running this
+    // print mode and pasting the output verbatim -- this helper mirrors that.
+    function sealFor(project) {
+      return execFileSync(sddBin, ["registry-check", "--seal"], {
+        cwd: project,
+        encoding: "utf8",
+      }).trim();
+    }
+
+    function writeRegistry(project, sealLine) {
+      fs.mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
+      fs.writeFileSync(
+        path.join(project, ".claude", "skills", "skill-registry.md"),
+        `# Skill Registry\n\n${sealLine}\n\n### example\n- rule\n`,
+      );
+    }
+
+    test("a freshly sealed registry checks clean, twice in a row", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      seedSkill(project, "beta", "# Beta\nrules\n");
+      writeRegistry(project, sealFor(project));
+
+      execFileSync(sddBin, ["registry-check"], { cwd: project, encoding: "utf8" });
+      execFileSync(sddBin, ["registry-check"], { cwd: project, encoding: "utf8" });
+    });
+
+    test("mutating one SKILL.md byte makes the registry stale, naming that skill", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      seedSkill(project, "beta", "# Beta\nrules\n");
+      writeRegistry(project, sealFor(project));
+
+      fs.writeFileSync(
+        path.join(project, ".claude", "skills", "alpha", "SKILL.md"),
+        "# Alpha\nrules changed\n",
+      );
+
+      const error = sddFail(["registry-check"], { cwd: project });
+      expect(error.status).toBe(1);
+      expect(error.stderr).toContain("alpha");
+    });
+
+    test("adding a new skill dir makes the registry stale, naming the added skill", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      writeRegistry(project, sealFor(project));
+
+      seedSkill(project, "gamma", "# Gamma\nrules\n");
+
+      const error = sddFail(["registry-check"], { cwd: project });
+      expect(error.status).toBe(1);
+      expect(error.stderr).toContain("gamma");
+    });
+
+    test("removing a skill dir makes the registry stale, naming the removed skill", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      seedSkill(project, "beta", "# Beta\nrules\n");
+      writeRegistry(project, sealFor(project));
+
+      fs.rmSync(path.join(project, ".claude", "skills", "beta"), { recursive: true, force: true });
+
+      const error = sddFail(["registry-check"], { cwd: project });
+      expect(error.status).toBe(1);
+      expect(error.stderr).toContain("beta");
+    });
+
+    test("architecture-map never trips false-stale (AC5)", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      seedSkill(project, "architecture-map", "# Architecture Map\nTODO\n");
+      writeRegistry(project, sealFor(project));
+
+      execFileSync(sddBin, ["registry-check"], { cwd: project, encoding: "utf8" });
+    });
+
+    test("registry absent with project skills present is stale", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+
+      const error = sddFail(["registry-check"], { cwd: project });
+      expect(error.status).toBe(1);
+    });
+
+    test("a registry with no seal line is stale", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      fs.mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
+      fs.writeFileSync(
+        path.join(project, ".claude", "skills", "skill-registry.md"),
+        "# Skill Registry\n\n### alpha\n- rule\n",
+      );
+
+      const error = sddFail(["registry-check"], { cwd: project });
+      expect(error.status).toBe(1);
+    });
+
+    test("no project skills: exit 0 with a note", () => {
+      const project = makeTempProject();
+      fs.mkdirSync(path.join(project, ".claude", "skills"), { recursive: true });
+
+      const output = execFileSync(sddBin, ["registry-check"], { cwd: project, encoding: "utf8" });
+      expect(output.toLowerCase()).toMatch(/no project skills|nothing to check/);
+    });
+
+    test("--seal is deterministic and exits 0 even with no skills at all", () => {
+      const project = makeTempProject();
+      seedSkill(project, "alpha", "# Alpha\nrules\n");
+      seedSkill(project, "beta", "# Beta\nrules\n");
+
+      const first = sealFor(project);
+      const second = sealFor(project);
+      expect(first).toBe(second);
+      expect(first).toMatch(/^<!-- sdd:registry-fingerprint v1 .* -->$/);
+
+      const emptyProject = makeTempProject();
+      const emptySeal = sealFor(emptyProject);
+      expect(emptySeal).toMatch(/^<!-- sdd:registry-fingerprint v1\s*-->$/);
+    });
+  });
 });

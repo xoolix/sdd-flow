@@ -12,3 +12,8 @@
 - RED: `expect(fs.existsSync(agentsPath)).toBe(true)` — Expected: true, Received: false (AGENTS.md didn't exist before `write_agents_md_section` was wired into `cmd_update`)
 - GREEN: all 5 new tests pass — "Tests: 190 skipped, 5 passed, 195 total"; full suite "228 passed, 228 total"
 - TRIANGULATE: 4 cases beyond the first (create-from-absent): append-preserving-user-bytes, idempotent double-run byte-identical, malformed start-without-end left untouched + warned, `sdd init` also writes the section — 5 total, each exercising a distinct branch of `write_managed_section`
+
+### TDD-Evidence: T002
+- RED: `Command failed: bin/sdd registry-check --seal` — "✖ Unknown command: registry-check" (7 of 9 new tests failed loudly before `cmd_registry_check` existed; 2 incidentally passed on the top-level dispatch's own exit-1 "unknown command" path, not the real behavior)
+- GREEN: all 9 new tests pass — "Tests: 195 skipped, 9 passed, 204 total"; full suite "237 passed, 237 total"
+- TRIANGULATE: 8 cases beyond the first (fresh, exit 0 twice): mutated-byte (changed), added skill dir, removed skill dir, architecture-map present + fresh (AC5 false-stale trap), registry file absent, registry present with no seal line, zero project skills (exit 0 + note), `--seal` determinism across two calls plus the zero-skills empty-list shape — 9 total, each exercising a distinct branch of `cmd_registry_check`/`registry_fingerprint_lines`/`registry_seal_line`

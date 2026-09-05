@@ -13,7 +13,7 @@
   - touches: bin/sdd (cmd_init, cmd_update, new merge helper), tests/sdd.test.js
   - type: feat
 
-- [ ] **T002 [AFK] `sdd registry-check` + shared exclusion helper**: add `cmd_registry_check` (dispatch case + usage entry) that recomputes the content fingerprint (per-file `git hash-object`, plan.md D4) and compares it to the registry's sealed line; includes a `--seal` print mode emitting that exact line — exit 0 fresh, non-zero naming the changed files, exit 0 with a note when no project skills exist. Extract cmd_doctor's `is_core_skill || architecture-map` check (bin/sdd:643) into a shared exclusion helper reused by registry-check so architecture-map never triggers false-stale.
+- [x] **T002 [AFK] `sdd registry-check` + shared exclusion helper**: add `cmd_registry_check` (dispatch case + usage entry) that recomputes the content fingerprint (per-file `git hash-object`, plan.md D4) and compares it to the registry's sealed line; includes a `--seal` print mode emitting that exact line — exit 0 fresh, non-zero naming the changed files, exit 0 with a note when no project skills exist. Extract cmd_doctor's `is_core_skill || architecture-map` check (bin/sdd:643) into a shared exclusion helper reused by registry-check so architecture-map never triggers false-stale.
   - blocked_by: none
   - verifies: AC3, AC5
   - touches: bin/sdd (cmd_registry_check, dispatch, usage, shared exclusion helper, cmd_doctor refactor), tests/sdd.test.js
