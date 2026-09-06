@@ -4297,6 +4297,109 @@ describe("sdd CLI smoke tests", () => {
     });
   });
 
+  describe("AGENTS.md marker-merge hardening (027 T007 — judgment-day #1, #2)", () => {
+    const startMarker = "<!-- sdd:skills:start -->";
+    const endMarker = "<!-- sdd:skills:end -->";
+
+    function fakeHome() {
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), "sdd-home-"));
+      fs.mkdirSync(path.join(home, ".claude", "skills"), { recursive: true });
+      return home;
+    }
+
+    // Judge finding #1 (high): grep -qF is presence-only, so two start markers plus
+    // one end marker slipped past the old start-without-end guard and the awk merge
+    // re-fired on every start line, silently eating the content between them.
+    test("two start markers and one end marker leave the file untouched, with a warning printed", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      const malformed = `# Notes\n${startMarker}\nOLD-A\n${startMarker}\nOLD-B\n${endMarker}\n`;
+      fs.writeFileSync(path.join(project, "AGENTS.md"), malformed);
+
+      const result = spawnSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      const content = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+      expect(content).toBe(malformed);
+      expect(result.stdout + result.stderr).toMatch(/malformed/i);
+    });
+
+    // Same defect, mirrored: one start marker and two end markers must be caught by
+    // the same count-based guard, not just the start-duplicate shape.
+    test("one start marker and two end markers leave the file untouched, with a warning printed", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      const malformed = `# Notes\n${startMarker}\nOLD\n${endMarker}\nmiddle\n${endMarker}\n`;
+      fs.writeFileSync(path.join(project, "AGENTS.md"), malformed);
+
+      const result = spawnSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      const content = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+      expect(content).toBe(malformed);
+      expect(result.stdout + result.stderr).toMatch(/malformed/i);
+    });
+
+    // Judge finding #2 (medium): grep -qF tolerates the trailing \r of a CRLF line
+    // (substring match), so the old guard reported both markers present and took the
+    // awk-replace branch -- but awk's `$0 == start` is an exact comparison and never
+    // matches a line ending in \r, so the replace branch was a silent no-op forever.
+    // Decision (decisions.md): normalize \r out of the comparison only, so a
+    // CRLF-touched AGENTS.md keeps getting its section replaced.
+    test("a CRLF AGENTS.md with both markers gets its section actually replaced, not silently frozen", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      const crlf = `# Notes\r\n${startMarker}\r\nOLD CONTENT\r\n${endMarker}\r\n`;
+      fs.writeFileSync(path.join(project, "AGENTS.md"), crlf);
+
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+
+      const content = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+      expect(content).not.toBe(crlf);
+      expect(content).not.toContain("OLD CONTENT");
+      expect(content).toContain(".claude/skills/skill-registry.md");
+    });
+
+    // Regression: the replace path stays idempotent even on a file that started out
+    // CRLF -- a second run must not keep rewriting bytes forever.
+    test("running update twice on a CRLF-originated AGENTS.md is byte-identical the second time", () => {
+      const project = makeTempProject();
+      const home = fakeHome();
+      fs.mkdirSync(path.join(project, ".claude"), { recursive: true });
+      const crlf = `# Notes\r\n${startMarker}\r\nOLD CONTENT\r\n${endMarker}\r\n`;
+      fs.writeFileSync(path.join(project, "AGENTS.md"), crlf);
+
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+      const firstRun = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+
+      execFileSync(sddBin, ["update"], {
+        cwd: project,
+        encoding: "utf8",
+        env: { ...process.env, HOME: home },
+      });
+      const secondRun = fs.readFileSync(path.join(project, "AGENTS.md"), "utf8");
+
+      expect(secondRun).toBe(firstRun);
+    });
+  });
+
   describe("sdd registry-check (027 T002)", () => {
     function seedSkill(project, name, content) {
       const dir = path.join(project, ".claude", "skills", name);

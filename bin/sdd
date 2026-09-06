@@ -102,11 +102,19 @@ EOF
 }
 
 # Create-or-replace the content between two marker lines in a file, leaving every byte
-# outside the markers untouched. Semantics (plan.md D6):
-#   - file absent            -> created with just the managed section
-#   - neither marker present -> section appended to the end, existing bytes preserved
-#   - both markers present   -> content between them replaced (awk range + mv)
-#   - start present, no end  -> malformed pair; file left untouched, warns, returns 1
+# outside the markers untouched. Semantics (plan.md D6, hardened by 027 T007 —
+# judgment-day findings #1/#2): counts, not presence, decide the path, because a
+# duplicated marker is exactly the shape a bad merge resolution leaves behind.
+#   - file absent                 -> created with just the managed section
+#   - zero start AND zero end     -> section appended to the end, existing bytes preserved
+#   - exactly one start, one end  -> content between them replaced (awk range + mv)
+#   - anything else (start w/o end, end w/o start, or more than one of either)
+#                                  -> malformed pair; file left untouched, warns, returns 1
+# CRLF (judgment-day #2): the replace path's line comparison strips a trailing \r
+# before matching, so a CRLF-touched file's markers are still recognized and the
+# section still gets replaced -- the marker lines keep whatever ending they already
+# had, and the replaced content itself is written with LF only (mixed endings inside
+# one file are an accepted, documented tradeoff; see decisions.md).
 # bash 3.2 safe: no associative arrays, plain string args only. Same code path
 # regardless of --copy vs symlink install — AGENTS.md is a committed plain file.
 write_managed_section() {
@@ -124,32 +132,36 @@ write_managed_section() {
     return 0
   fi
 
-  local has_start=false has_end=false
-  grep -qF "$start_marker" "$target_file" && has_start=true
-  grep -qF "$end_marker" "$target_file" && has_end=true
+  local start_count end_count
+  start_count="$(grep -cF "$start_marker" "$target_file" | tr -d '[:space:]')"
+  end_count="$(grep -cF "$end_marker" "$target_file" | tr -d '[:space:]')"
 
-  if $has_start && ! $has_end; then
-    rm -f "$tmp"
-    warn "Malformed managed section in $target_file (start marker without matching end marker) — left untouched"
-    return 1
-  fi
-
-  if ! $has_start && ! $has_end; then
+  if [ "$start_count" -eq 0 ] && [ "$end_count" -eq 0 ]; then
     cp "$target_file" "$tmp"
     printf '\n%s\n%s\n%s\n' "$start_marker" "$content" "$end_marker" >> "$tmp"
     mv "$tmp" "$target_file"
     return 0
   fi
 
-  MANAGED_SECTION_CONTENT="$content" awk -v start="$start_marker" -v end="$end_marker" '
-    BEGIN { content = ENVIRON["MANAGED_SECTION_CONTENT"] }
-    $0 == start { print; print content; skip=1; next }
-    $0 == end   { print; skip=0; next }
-    skip == 1   { next }
-    { print }
-  ' "$target_file" > "$tmp"
-  mv "$tmp" "$target_file"
-  return 0
+  if [ "$start_count" -eq 1 ] && [ "$end_count" -eq 1 ]; then
+    MANAGED_SECTION_CONTENT="$content" awk -v start="$start_marker" -v end="$end_marker" '
+      BEGIN { content = ENVIRON["MANAGED_SECTION_CONTENT"] }
+      {
+        cmp = $0
+        sub(/\r$/, "", cmp)
+      }
+      cmp == start { print; print content; skip=1; next }
+      cmp == end   { print; skip=0; next }
+      skip == 1    { next }
+      { print }
+    ' "$target_file" > "$tmp"
+    mv "$tmp" "$target_file"
+    return 0
+  fi
+
+  rm -f "$tmp"
+  warn "Malformed managed section in $target_file (found $start_count start marker(s) and $end_count end marker(s), expected exactly one of each) — left untouched"
+  return 1
 }
 
 # Write/refresh the managed skill-routing section of a project's AGENTS.md.
