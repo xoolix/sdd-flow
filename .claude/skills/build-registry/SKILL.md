@@ -45,7 +45,7 @@ Scan all project-specific skills in `.claude/skills/`, generate **compact rules*
      ```
      Append `| <skill> | <phases from step 4> | auto |` — the `auto` marker records that this row was machine-written.
    - **Skills WITH `applies-to` get no row** — `applies-to` already wins the priority chain in step 4, so a skill-map row would be redundant.
-   - **Prune**: remove any row whose `Source` cell is `auto` when that skill no longer exists under `.claude/skills/`. Old 2-column tables remain valid — a missing `Source` cell always reads as a human row and is never pruned.
+   - **Prune**: remove any row whose `Source` cell is `auto` when that skill no longer exists under `.claude/skills/`. Old 2-column tables remain valid — a missing `Source` cell always reads as a human row and is never pruned. This is the only protection there is: editing a row's phases does not change its `Source` cell, so to protect a customized row from pruning, clear its `Source` cell — a row whose `Source` still reads `auto` is pruned when its skill is deleted, even if you edited its phases.
 
 5. **Write the registry** to `.claude/skills/skill-registry.md`. Before writing the header, run `sdd registry-check --seal` on the current project and paste its stdout **verbatim** as the third HTML comment line, right after the two lines below — never assemble the fingerprint by hand; the grammar lives only in the CLI:
 

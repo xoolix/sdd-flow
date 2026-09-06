@@ -55,7 +55,7 @@
   - touches: cli, tests
   - type: fix
 
-- [ ] **T008 [AFK] Stale-note landing + auto-row protection contract**: sdd-next Step 2b instructs merging its stale note into the Risks line of the envelope Step 6 displays, and the blocked branch gains "→ go to Step 6" routing (judge-med-3); the auto-row prune contract gets honest — CLAUDE.md + build-registry step 4.5 say explicitly that only clearing the `Source` cell protects a customized row (judge-med-4). Prose pins updated.
+- [x] **T008 [AFK] Stale-note landing + auto-row protection contract**: sdd-next Step 2b instructs merging its stale note into the Risks line of the envelope Step 6 displays, and the blocked branch gains "→ go to Step 6" routing (judge-med-3); the auto-row prune contract gets honest — CLAUDE.md + build-registry step 4.5 say explicitly that only clearing the `Source` cell protects a customized row (judge-med-4). Prose pins updated.
   - blocked_by: none
   - verifies: judge-med-3, judge-med-4
   - touches: orchestration, skills, docs, tests

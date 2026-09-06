@@ -81,6 +81,8 @@ If the registry does not exist, skip this step (no project skills injected). Sug
 
 On registry load, also run `sdd registry-check` and trust only its exit code — never block or retry the pipeline over it. Exit 1 (stale) prints one visible warning for the whole run naming the differing files from its stderr, and carries one line into the final envelope's `Risks` field: "skill registry stale — run /build-registry". Exit 0 proceeds silently.
 
+Unlike `sdd-auto`, `sdd-next` has no orchestrator-level envelope of its own — Step 6 just re-displays whichever envelope the just-launched phase returned. So when this run's registry-check came back stale, merge that note into the `Risks` field of the envelope Step 6 is about to show: if that envelope's `Risks` already reads "None", replace it with the stale-registry line; otherwise append the stale-registry line as an additional bullet.
+
 ## Step 3: Launch the phase
 
 **Known-orchestrator guard (D-001/D-003 invariant — feature 017)**:
@@ -198,7 +200,7 @@ After validation passes in Step 4, check if the phase that just ran was `/review
 2. **If the phase was `/review-feature`** — inspect the result envelope:
    - **Verdict: PASS or PASS WITH WARNINGS** → skip this step, go to Step 6.
    - **Verdict: FAIL** → enter the fix loop.
-   - **Verdict: BLOCKED-JUDGMENT-DAY-HIGH** or `Status: blocked` → STOP and report the judge findings for human decision.
+   - **Verdict: BLOCKED-JUDGMENT-DAY-HIGH** or `Status: blocked` → go to Step 6, which will STOP and show the final summary for human decision.
 
 ### Fix loop (max 2 cycles)
 
@@ -218,7 +220,7 @@ Initialize `review_cycle = 1`.
 7. **Validate review result**: Apply Step 4 validation to the review result.
 8. **Check verdict**:
    - **Verdict: PASS or PASS WITH WARNINGS** → exit loop, go to Step 6.
-   - **Verdict: BLOCKED-JUDGMENT-DAY-HIGH** or `Status: blocked` → STOP and report the judge findings for human decision.
+   - **Verdict: BLOCKED-JUDGMENT-DAY-HIGH** or `Status: blocked` → go to Step 6, which will STOP and show the final summary for human decision.
    - **Verdict: FAIL** → increment `review_cycle`. If `review_cycle > 2`, **STOP** with `Status: ESCALATED` and include a diagnostic showing the failed criteria from each review cycle so the human can intervene.
 
 ## Step 6: Present result and advance

@@ -4564,7 +4564,7 @@ describe("sdd CLI smoke tests", () => {
     test("CLAUDE.md's skill-map.md section documents the Source column and the auto-row lifecycle", () => {
       expect(claudeMd).toContain("| Skill | applies-to | Source |");
       expect(claudeMd).toContain("auto-appends inferred rows marked `auto`");
-      expect(claudeMd).toContain("editing one makes it yours");
+      expect(claudeMd).toContain("clear its `Source` cell");
       expect(claudeMd).toContain("pruned");
     });
   });
@@ -4756,6 +4756,88 @@ describe("sdd CLI smoke tests", () => {
       expect(claudeMd).toContain(
         "Sub-agents follow the compact rules — they never read original skill files",
       );
+    });
+  });
+
+  describe("sdd-next stale-note routing + honest prune contract (027 T008 — judgment-day med #3, #4)", () => {
+    let sddNext;
+    let buildRegistry;
+    let claudeMd;
+
+    beforeAll(() => {
+      sddNext = fs.readFileSync(path.join(repoRoot, ".claude/skills/sdd-next/SKILL.md"), "utf8");
+      buildRegistry = fs.readFileSync(
+        path.join(repoRoot, ".claude/skills/build-registry/SKILL.md"),
+        "utf8",
+      );
+      claudeMd = fs.readFileSync(path.join(repoRoot, ".claude/CLAUDE.md"), "utf8");
+    });
+
+    // Judge finding #3: the registry-check clause promises the stale note "carries
+    // one line into the final envelope's Risks field," but sdd-next has no
+    // orchestrator-level envelope of its own -- Step 6 just re-displays whatever the
+    // launched sub-agent returned. Step 2b must instruct merging the note into that
+    // envelope's Risks field, and it must still live inside the Step 2b section.
+    test("Step 2b instructs merging the stale note into the Risks field of the envelope Step 6 displays", () => {
+      expect(sddNext).toContain("has no orchestrator-level envelope of its own");
+      expect(sddNext).toContain(
+        "merge that note into the `Risks` field of the envelope Step 6 is about to show",
+      );
+      expect(sddNext).toContain('replace it with the stale-registry line');
+      expect(sddNext).toContain("append the stale-registry line as an additional bullet");
+
+      const step2bStart = sddNext.indexOf("## Step 2b: Load skill registry");
+      const step3Start = sddNext.indexOf("## Step 3: Launch the phase");
+      expect(step2bStart).toBeGreaterThan(-1);
+      expect(step3Start).toBeGreaterThan(step2bStart);
+      const step2bSection = sddNext.slice(step2bStart, step3Start);
+      expect(step2bSection).toContain("has no orchestrator-level envelope of its own");
+    });
+
+    // Judge finding #3, part (b): both places that check for a
+    // BLOCKED-JUDGMENT-DAY-HIGH / Status: blocked verdict must route to Step 6 (like
+    // their PASS/FAIL sibling branches already do), so the display path carrying the
+    // merged Risks note is always reached -- not bypassed by an early STOP.
+    test("both BLOCKED-JUDGMENT-DAY-HIGH verdict branches route to Step 6 like their sibling branches", () => {
+      const routedBranch =
+        "**Verdict: BLOCKED-JUDGMENT-DAY-HIGH** or `Status: blocked` → go to Step 6";
+      const occurrences = sddNext.split(routedBranch).length - 1;
+      expect(occurrences).toBe(2);
+      // The old dead-end phrasing (STOP with no routing) must be gone everywhere.
+      expect(sddNext).not.toContain(
+        "**Verdict: BLOCKED-JUDGMENT-DAY-HIGH** or `Status: blocked` → STOP and report the judge findings for human decision.",
+      );
+    });
+
+    // Judge finding #4: the documented contract must match the real mechanism --
+    // only a blanked `Source` cell protects a row from the prune step, regardless of
+    // whether its phases were edited. Both surfaces (CLAUDE.md and build-registry's
+    // own step 4.5) must say this explicitly, not imply "any edit protects it."
+    test("CLAUDE.md states the honest Source-clearing prune contract and drops the false 'editing protects' claim", () => {
+      expect(claudeMd).toContain("clear its `Source` cell");
+      expect(claudeMd).toContain("even if you edited its phases");
+      expect(claudeMd).not.toContain("editing one makes it yours");
+    });
+
+    test("build-registry step 4.5's prune rule states the same honest contract", () => {
+      expect(buildRegistry).toContain("clear its `Source` cell");
+      expect(buildRegistry).toContain("even if you edited its phases");
+    });
+
+    // Regression guard: T004's byte-identical registry-check clause and T003's
+    // pinned prune-rule substrings must survive this edit untouched.
+    test("regression: T004's registry-check clause and T003's prune-rule pins survive", () => {
+      const registryCheckClause =
+        "On registry load, also run `sdd registry-check` and trust only its exit code — never block or " +
+        "retry the pipeline over it. Exit 1 (stale) prints one visible warning for the whole run naming " +
+        "the differing files from its stderr, and carries one line into the final envelope's `Risks` " +
+        'field: "skill registry stale — run /build-registry". Exit 0 proceeds silently.';
+      expect(sddNext).toContain(registryCheckClause);
+
+      expect(buildRegistry).toContain("`Source` cell is `auto`");
+      expect(buildRegistry).toContain("no longer exists under `.claude/skills/`");
+      expect(buildRegistry).toContain("a missing `Source` cell");
+      expect(buildRegistry).toContain("reads as a human row");
     });
   });
 });
