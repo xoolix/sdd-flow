@@ -1,5 +1,12 @@
 # Operating rules for this repo
 
+## User instructions
+
+Explicit user instructions override SDD defaults. If the user requests uncommitted
+work, skip commit-slice, git commit, push and PR creation. Report Commit: none.
+Keep archive pending with the active feature in place until commits are authorized.
+In Codex, apply `.claude/skills/_shared/codex-runtime.md` to tool/model invocations.
+
 ## Source of truth
 - Feature requirements: `specs/<feature-id>/spec.md`
 - Technical design: `specs/<feature-id>/plan.md`
@@ -101,6 +108,7 @@ The orchestrator only pauses for:
                  └─ still reviewer FAIL after 2 fix cycles → ESCALATE
     ↓
 /sdd-next → archive                  (archive-feature)
+                 └─ prints `git push -u origin HEAD` and `gh pr create --draft --base <base>` for the human to run by hand
 ```
 
 ### Phase Detection Logic (for /sdd-next)
@@ -165,10 +173,13 @@ Project-specific skills (React, Python, Playwright, etc.) are distilled into **c
 1. User installs skills in `.claude/skills/` (manually, via `npx skills add`, etc.)
 2. User runs `/build-registry` to scan all project skills and generate compact rules
 3. Registry is written to `.claude/skills/skill-registry.md`
-4. Orchestrators (`sdd-next`, `sdd-auto`) read the registry at pipeline start
-5. When launching a phase, they collect compact rules for skills that match that phase
-6. Rules are injected as `## Project Standards (auto-resolved)` in the sub-agent prompt
-7. Sub-agents follow the compact rules — they never read original skill files
+4. `/build-registry` seals a content fingerprint of the scanned skills into the registry header, obtained by running `sdd registry-check --seal` and pasted in verbatim
+5. `/build-registry` also writes inferred rows marked `auto` in skill-map.md's `Source` column for skills with no `applies-to` — editable, and never overwritten once they exist
+6. Orchestrators (`sdd-next`, `sdd-auto`) read the registry at pipeline start
+7. They first run `sdd registry-check`; a stale registry warns once per run and adds a line to the final envelope's `Risks` — it never blocks the pipeline
+8. When launching a phase, they collect compact rules for skills that match that phase
+9. Rules are injected as `## Project Standards (auto-resolved)` in the sub-agent prompt
+10. Sub-agents follow the compact rules — they never read original skill files
 
 ### Phase mapping (priority chain)
 
@@ -191,11 +202,13 @@ For skills that need non-default phase mapping, create `.claude/skills/skill-map
 
 ```markdown
 # Skill Map
-| Skill | applies-to |
-|-------|-----------|
-| api-conventions | plan-feature, implement-task |
-| design-system | plan-feature, implement-task, review-feature |
+| Skill | applies-to | Source |
+|-------|-----------|--------|
+| api-conventions | plan-feature, implement-task | |
+| design-system | plan-feature, implement-task, review-feature | |
 ```
+
+`/build-registry` now auto-appends inferred rows marked `auto` in the `Source` column for skills that declare no `applies-to`. These rows are editable like any other, but editing one does not by itself protect it — `/build-registry` never touches a row that already exists, yet its prune step only reads the `Source` cell: to protect a customized row from pruning, clear its `Source` cell; a row whose `Source` still reads `auto` is pruned when its skill is deleted, even if you edited its phases.
 
 > ### Choosing a lane
 >
@@ -278,6 +291,7 @@ Default assignments:
 | Review orchestrator | review-feature | sonnet |
 | Review agent | internal worker for review-feature phase (`sdd-reviewer`) | sonnet |
 | Judge agent | internal worker for review-feature phase (`sdd-judge`) | sonnet |
+| Cross-review agent | internal worker for review-feature phase (`sdd-cross-reviewer`) | sonnet |
 | Archive | archive-feature | haiku |
 | Research | research-spike | sonnet |
 
@@ -335,9 +349,16 @@ Archived features are stored under `specs/archive/` using this naming convention
 ## Result envelope
 All skills output a structured result envelope at the end:
 ```
-Status | Summary | Artifacts | Next | Risks
+Status | Summary | Artifacts | Next | Risks | Commit
 ```
 This enables consistent handoff between phases.
 
 ## Delta specs
 When implementation diverges from the spec, `/implement-task` documents deltas (ADDED/MODIFIED/REMOVED) in `decisions.md`. `/archive-feature` merges these deltas into the final `$SPEC_FILE` before archiving — `spec.md` for full-flow features, `quick-spec.md` for fast-lane features.
+
+### Registry freshness inputs
+
+The seal includes project SKILL.md contents and `skill-map.md` (reported as
+`@skill-map`). Changing a phase mapping invalidates the registry. Deleting the
+last project skill is stale until the registry is rebuilt with an empty seal;
+only a new project without inputs AND without a registry is a no-op.

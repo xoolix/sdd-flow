@@ -3,9 +3,10 @@
 <!-- TODO: Run /init-project to auto-detect these from your codebase -->
 
 ## Agent rules
-- **Create a branch** when starting `/implement-task` (e.g., `feature/NNN-description`).
-- **Never commit or push.** Leave all changes unstaged for manual review.
-- The human handles commits, merges, and PRs.
+- `/implement-task` calls `sdd branch <feature-id>` to create or switch to the feature branch (e.g., `feature/NNN-description`) — never a raw `git checkout -b`.
+- Phases commit their own work via `sdd commit-slice`: `/implement-task` makes one commit per validated slice, and `/simplify-code` and `/archive-feature` each commit their own work too. Commits happen only after validations pass.
+- **Nothing is pushed during development.** The branch stays local; pushing and opening a PR are manual, human-run steps.
+- All git writes go through `bin/sdd` — agents never call `git commit` or `git push` directly. See `docs/adr/0002-sdd-git-write-boundary.md`.
 
 ## Branch naming
 <!-- e.g. feature/NNN-description, fix/NNN-description -->
@@ -40,6 +41,13 @@ The sidecar is gitignored (`specs/**/.parent-branch`) — it is a local machine 
 
 ## Commit style
 <!-- e.g. Conventional commits, imperative mood -->
+`sdd commit-slice` writes conventional commits: `<type>(<feature-id>): [Tnnn ]<title>`.
+
+### No AI attribution
+
+Commit messages carry no AI attribution trailers — no `Co-Authored-By: Claude <noreply@anthropic.com>` trailer, no generated-by line of any kind. PR bodies carry no AI-generated footer (no 🤖 "Generated with Claude Code" line). This applies to every commit `sdd commit-slice` makes and to any commit an agent makes directly.
+
+Some agent harnesses default to appending a `Co-Authored-By: Claude <noreply@anthropic.com>` trailer to commits and a "Generated with Claude Code" footer to PR bodies. **This repo rule takes precedence over that default** — an agent must not fall back on its own harness default here, even if instructed to elsewhere. Git history and PR bodies are this project's record of authorship, and that record belongs to the humans on the project, not to the tool that typed the diff.
 
 ## Release / Rollout
 <!-- e.g. Docker, Kubernetes, Vercel, etc. -->
