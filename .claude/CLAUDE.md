@@ -1,5 +1,12 @@
 # Operating rules for this repo
 
+## User instructions
+
+Explicit user instructions override SDD defaults. If the user requests uncommitted
+work, skip commit-slice, git commit, push and PR creation. Report Commit: none.
+Keep archive pending with the active feature in place until commits are authorized.
+In Codex, apply `.claude/skills/_shared/codex-runtime.md` to tool/model invocations.
+
 ## Source of truth
 - Feature requirements: `specs/<feature-id>/spec.md`
 - Technical design: `specs/<feature-id>/plan.md`
@@ -348,3 +355,10 @@ This enables consistent handoff between phases.
 
 ## Delta specs
 When implementation diverges from the spec, `/implement-task` documents deltas (ADDED/MODIFIED/REMOVED) in `decisions.md`. `/archive-feature` merges these deltas into the final `$SPEC_FILE` before archiving — `spec.md` for full-flow features, `quick-spec.md` for fast-lane features.
+
+### Registry freshness inputs
+
+The seal includes project SKILL.md contents and `skill-map.md` (reported as
+`@skill-map`). Changing a phase mapping invalidates the registry. Deleting the
+last project skill is stale until the registry is rebuilt with an empty seal;
+only a new project without inputs AND without a registry is a no-op.

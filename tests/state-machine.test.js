@@ -266,6 +266,13 @@ describe("state-machine harness: sdd status across all eight phases (025/T012/AC
     expect(s.sentinel_fresh).toBe(true);
 
     // ── 7. reviewed ──────────────────────────────────────────────────
+    // Reviewer completes acceptance and records the actual fixture validation
+    // before the CLI will issue a passing receipt.
+    fs.appendFileSync(path.join(featureDir, "spec.md"),
+      "\n## Acceptance Criteria\n- [x] AC1: fixture behavior verified\n");
+    fs.writeFileSync(path.join(featureDir, "decisions.md"),
+      "## Acceptance Evidence\n- AC1: state-machine fixture checks passed\n");
+
     // REAL CLI: /review-feature's Step 4 -- `sdd state-write --phase
     // reviewed --verdict PASS`.
     execFileSync(

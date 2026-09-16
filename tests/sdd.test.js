@@ -2296,6 +2296,10 @@ describe("sdd CLI smoke tests", () => {
     // "implementing" regardless of what the sentinel says.
     function makeReadyProject() {
       const project = makeTempProject();
+      fs.writeFileSync(path.join(project, "specs/001-demo/spec.md"),
+        "# Spec\n\n## Acceptance Criteria\n- [x] AC1: fixture behavior verified\n");
+      fs.writeFileSync(path.join(project, "specs/001-demo/decisions.md"),
+        "## Acceptance Evidence\n- AC1: fixture verification passed\n");
       // Gitignore .sdd-state BEFORE it ever gets written, same as the real
       // repo's own .gitignore. Skip this and the state file self-invalidates
       // the instant it is written: tree_digest() sees an untracked .sdd-state
@@ -2468,6 +2472,10 @@ describe("sdd CLI smoke tests", () => {
     // convention.
     function makeReadyProject() {
       const project = makeTempProject();
+      fs.writeFileSync(path.join(project, "specs/001-demo/spec.md"),
+        "# Spec\n\n## Acceptance Criteria\n- [x] AC1: fixture behavior verified\n");
+      fs.writeFileSync(path.join(project, "specs/001-demo/decisions.md"),
+        "## Acceptance Evidence\n- AC1: fixture verification passed\n");
       fs.writeFileSync(path.join(project, ".gitignore"), "specs/**/.sdd-state\n");
       fs.writeFileSync(
         path.join(project, "specs", "001-demo", "tasks.md"),
@@ -2629,6 +2637,10 @@ describe("sdd CLI smoke tests", () => {
     // convention.
     function makeReadyProject() {
       const project = makeTempProject();
+      fs.writeFileSync(path.join(project, "specs/001-demo/spec.md"),
+        "# Spec\n\n## Acceptance Criteria\n- [x] AC1: fixture behavior verified\n");
+      fs.writeFileSync(path.join(project, "specs/001-demo/decisions.md"),
+        "## Acceptance Evidence\n- AC1: fixture verification passed\n");
       // Both lines from the real repo's .gitignore (T003, T005) -- the
       // archive move-and-commit test below needs .parent-branch ignored too,
       // or its addition at the new path shows up as a real diff line.
@@ -2925,6 +2937,10 @@ describe("sdd CLI smoke tests", () => {
     // gitignored, all tasks checked, seeded, on the feature branch.
     function makeReadyProject() {
       const project = makeTempProject();
+      fs.writeFileSync(path.join(project, "specs/001-demo/spec.md"),
+        "# Spec\n\n## Acceptance Criteria\n- [x] AC1: fixture behavior verified\n");
+      fs.writeFileSync(path.join(project, "specs/001-demo/decisions.md"),
+        "## Acceptance Evidence\n- AC1: fixture verification passed\n");
       fs.writeFileSync(
         path.join(project, ".gitignore"),
         "specs/**/.parent-branch\nspecs/**/.sdd-state\n",

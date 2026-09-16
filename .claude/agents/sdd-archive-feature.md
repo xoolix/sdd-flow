@@ -21,6 +21,11 @@ Before starting, **resolve lane** per `.claude/skills/_shared/sdd-phase-common.m
   - `phase` must read exactly `reviewed`. `bin/sdd`'s `detect_feature_phase` only produces that value when `specs/$ARGUMENTS/.sdd-state` is present **and fresh**: its `git-head` equals `git rev-parse HEAD` **and** its `tree-digest` equals the current working tree's digest. Any other reading — `ready-to-review`, `ready-to-simplify`, or anything else — means the receipt is missing, stale (HEAD moved, or an uncommitted edit changed the tree since review sealed it), or review never ran. **Block**, naming the exact `phase` value `sdd status` returned, and tell the user to run `/review-feature $ARGUMENTS` (a fresh one, if the old receipt went stale).
   - Once `phase` reads `reviewed`, read `verdict:` directly from `specs/$ARGUMENTS/.sdd-state` (`grep -m1 '^verdict: ' specs/$ARGUMENTS/.sdd-state`). Proceed only if it is `PASS` or `PASS-WITH-WARNINGS`. A `verdict: FAIL` at this phase can only mean a judge block (`BLOCKED-JUDGMENT-DAY-HIGH`) — a reviewer conformance FAIL clears `.sdd-state` entirely instead of writing `phase: reviewed` (`review-feature/SKILL.md` Step 5/6.5), so this combination never comes from a plain code-conformance failure. **Block**, naming the verdict found, and tell the user this is a human decision from Judgment Day review, not something `/review-feature` re-running will resolve.
 
+- [ ] Run `sdd acceptance-check $ARGUMENTS`. A nonzero exit blocks archive.
+  Do not mark criteria on behalf of a missing review; return the command output.
+- [ ] Respect an explicit user request to leave work uncommitted: leave the active
+  feature in place and report archive pending, without moving or committing it.
+
 If any check fails, stop and tell the user what's needed. Do NOT proceed.
 
 ## Steps

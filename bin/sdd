@@ -91,77 +91,77 @@ gitignore_claude_md_artifacts() {
 AGENTS_MD_START_MARKER="<!-- sdd:skills:start -->"
 AGENTS_MD_END_MARKER="<!-- sdd:skills:end -->"
 
-# Minimal pointer body for the managed AGENTS.md section (plan.md D6 — nothing about
-# the SDD git protocol, that's a different concern; just where the rules and skills live).
+# Shared routing entry point, including Codex runtime translation and user precedence.
 agents_md_section_content() {
   cat <<'EOF'
 Skill routing for this project follows the compact rules in `.claude/skills/skill-registry.md`.
 Canonical skill sources live in `.claude/skills/`.
+For SDD work in Codex, first read `.claude/skills/_shared/codex-runtime.md`.
+Codex entry points are installed in `.agents/skills/`; invoke `$sdd-new` or `$sdd-next`.
+Read project conventions from `.claude/rules/*.md` and `.specify/memory/constitution.md`.
+User instructions take precedence over SDD defaults, including requests not to commit.
 Regenerate after adding, updating, or removing a project skill: run `/build-registry`.
 EOF
 }
 
-# Create-or-replace the content between two marker lines in a file, leaving every byte
-# outside the markers untouched. Semantics (plan.md D6, hardened by 027 T007 —
-# judgment-day findings #1/#2): counts, not presence, decide the path, because a
-# duplicated marker is exactly the shape a bad merge resolution leaves behind.
-#   - file absent                 -> created with just the managed section
-#   - zero start AND zero end     -> section appended to the end, existing bytes preserved
-#   - exactly one start, one end  -> content between them replaced (awk range + mv)
-#   - anything else (start w/o end, end w/o start, or more than one of either)
-#                                  -> malformed pair; file left untouched, warns, returns 1
-# CRLF (judgment-day #2): the replace path's line comparison strips a trailing \r
-# before matching, so a CRLF-touched file's markers are still recognized and the
-# section still gets replaced -- the marker lines keep whatever ending they already
-# had, and the replaced content itself is written with LF only (mixed endings inside
-# one file are an accepted, documented tradeoff; see decisions.md).
-# bash 3.2 safe: no associative arrays, plain string args only. Same code path
-# regardless of --copy vs symlink install — AGENTS.md is a committed plain file.
+# Validate exact marker lines and order before any mutation. Mentions in prose
+# are not delimiters; CRLF delimiters are accepted.
+managed_section_shape() {
+  awk -v start="$2" -v end="$3" '
+    { line=$0; sub(/\r$/, "", line) }
+    line == start { starts++; first=NR }
+    line == end { ends++; last=NR }
+    END {
+      if (!starts && !ends) print "absent"
+      else if (starts == 1 && ends == 1 && first < last) print "valid"
+      else print "malformed"
+    }
+  ' "$1"
+}
+
 write_managed_section() {
   local target_file="$1" start_marker="$2" end_marker="$3" content="$4"
-  local tmp
-  tmp="$(mktemp "${target_file}.XXXXXX")"
-
-  if [ ! -f "$target_file" ]; then
+  local shape="absent" tmp line cmp newline skip=false
+  if [ -L "$target_file" ]; then
+    warn "Managed section target is a symlink: $target_file — left untouched"
+    return 1
+  fi
+  if [ -f "$target_file" ]; then
+    shape="$(managed_section_shape "$target_file" "$start_marker" "$end_marker")"
+  fi
+  if [ "$shape" = malformed ]; then
+    warn "Malformed managed section in $target_file — left untouched"
+    return 1
+  fi
+  tmp="$(mktemp "${target_file}.XXXXXX")" || return 1
+  if [ -f "$target_file" ]; then cp -p "$target_file" "$tmp"; fi
+  if [ "$shape" = absent ]; then
+    if [ -s "$tmp" ]; then printf '\n' >> "$tmp"; fi
+    printf '%s\n%s\n%s\n' "$start_marker" "$content" "$end_marker" >> "$tmp"
+  else
+    # read preserves each original line, including a missing final newline.
     {
-      printf '%s\n' "$start_marker"
-      printf '%s\n' "$content"
-      printf '%s\n' "$end_marker"
+      while true; do
+        newline=true
+        IFS= read -r line || newline=false
+        if ! $newline && [ -z "$line" ]; then break; fi
+        cmp="${line%$'\r'}"
+        if [ "$cmp" = "$start_marker" ]; then
+          printf '%s\n%s\n' "$line" "$content"
+          skip=true
+        elif [ "$cmp" = "$end_marker" ]; then
+          skip=false
+          printf '%s' "$line"
+          if $newline; then printf '\n'; fi
+        elif ! $skip; then
+          printf '%s' "$line"
+          if $newline; then printf '\n'; fi
+        fi
+        if ! $newline; then break; fi
+      done < "$target_file"
     } > "$tmp"
-    mv "$tmp" "$target_file"
-    return 0
   fi
-
-  local start_count end_count
-  start_count="$(grep -cF "$start_marker" "$target_file" | tr -d '[:space:]')"
-  end_count="$(grep -cF "$end_marker" "$target_file" | tr -d '[:space:]')"
-
-  if [ "$start_count" -eq 0 ] && [ "$end_count" -eq 0 ]; then
-    cp "$target_file" "$tmp"
-    printf '\n%s\n%s\n%s\n' "$start_marker" "$content" "$end_marker" >> "$tmp"
-    mv "$tmp" "$target_file"
-    return 0
-  fi
-
-  if [ "$start_count" -eq 1 ] && [ "$end_count" -eq 1 ]; then
-    MANAGED_SECTION_CONTENT="$content" awk -v start="$start_marker" -v end="$end_marker" '
-      BEGIN { content = ENVIRON["MANAGED_SECTION_CONTENT"] }
-      {
-        cmp = $0
-        sub(/\r$/, "", cmp)
-      }
-      cmp == start { print; print content; skip=1; next }
-      cmp == end   { print; skip=0; next }
-      skip == 1    { next }
-      { print }
-    ' "$target_file" > "$tmp"
-    mv "$tmp" "$target_file"
-    return 0
-  fi
-
-  rm -f "$tmp"
-  warn "Malformed managed section in $target_file (found $start_count start marker(s) and $end_count end marker(s), expected exactly one of each) — left untouched"
-  return 1
+  mv "$tmp" "$target_file"
 }
 
 # Write/refresh the managed skill-routing section of a project's AGENTS.md.
@@ -173,6 +173,54 @@ write_agents_md_section() {
     "$AGENTS_MD_START_MARKER" \
     "$AGENTS_MD_END_MARKER" \
     "$(agents_md_section_content)"
+}
+
+# Project-local canonical skills make --copy installs self-contained and give
+# both runtimes the same bodies. Only SDD-owned destinations are refreshed.
+install_runtime_skills() {
+  local target="$1" mode="$2" skill src dst wrapper
+  mkdir -p "$target/.claude/skills" "$target/.agents/skills"
+  for skill in $CORE_SKILLS; do
+    src="$SDD_HOME/.claude/skills/$skill"
+    [ -d "$src" ] || continue
+    dst="$target/.claude/skills/$skill"
+    if [ ! -e "$dst" ] && [ ! -L "$dst" ]; then
+      link_or_copy "$src" "$dst" "$mode"
+    elif [ -L "$dst" ] && [ "$(readlink "$dst")" = "$src" ]; then
+      : # already follows the canonical source
+    else
+      warn "Preserved local skill $dst; update its runtime instructions manually if customized"
+    fi
+    [ "$skill" = _shared ] && continue
+    wrapper="$target/.agents/skills/$skill/SKILL.md"
+    if [ -e "$target/.agents/skills/$skill" ] || [ -L "$target/.agents/skills/$skill" ]; then
+      if [ -L "$target/.agents/skills/$skill" ] || [ -L "$wrapper" ] || ! grep -q '^<!-- sdd:codex-adapter -->$' "$wrapper" 2>/dev/null; then
+        warn "Preserved user Codex skill: $skill"
+        continue
+      fi
+    fi
+    mkdir -p "$(dirname "$wrapper")"
+    {
+      printf '%s\n' '---' "name: $skill"
+      sed -n '/^description:/p' "$src/SKILL.md" | head -1
+      printf '%s\n' '---' '<!-- sdd:codex-adapter -->'
+      printf '%s\n' 'Read `.claude/skills/_shared/codex-runtime.md` first and apply its runtime translation throughout this invocation.'
+      printf 'Then read `.claude/skills/%s/SKILL.md` and execute it with the user arguments.\n' "$skill"
+    } > "$wrapper"
+    # Preserve explicit-only activation in Codex's native metadata format.
+    local policy_file="$(dirname "$wrapper")/agents/openai.yaml" implicit=true
+    if awk 'NR == 1 { next } /^---$/ { exit } /^disable-model-invocation: true$/ { found=1 } END { exit !found }' "$dst/SKILL.md"; then
+      implicit=false
+    fi
+    if [ -L "$(dirname "$policy_file")" ] || [ -L "$policy_file" ]; then
+      warn "Preserved symlinked Codex policy: $skill"
+    elif [ ! -e "$policy_file" ] || grep -q '^# sdd:codex-adapter$' "$policy_file"; then
+      mkdir -p "$(dirname "$policy_file")"
+      printf '# sdd:codex-adapter\npolicy:\n  allow_implicit_invocation: %s\n' "$implicit" > "$policy_file"
+    else
+      warn "Preserved custom Codex policy: $skill"
+    fi
+  done
 }
 
 usage() {
@@ -208,12 +256,13 @@ Usage:
                                  (--phase <p> [--verdict <v>])
   sdd domain-vocab               Print .claude/rules/domains.md;
                                  exit 3 (no output) if empty, comment-only, or absent
+  sdd acceptance-check <id>     Verify checked acceptance criteria and durable evidence
   sdd registry-check [--seal]    Recompute .claude/skills/skill-registry.md's content
                                  fingerprint (git hash-object per SKILL.md, minus core
-                                 skills and architecture-map, LC_ALL=C sorted) and
+                                 skills and architecture-map, plus skill-map.md) and
                                  compare it to the sealed line in the registry's
-                                 header; exit 0 when fresh or when the project has no
-                                 skills to check; exit 1 naming every skill that
+                                 header; exit 0 when fresh or on a new project with
+                                 no inputs and no registry; exit 1 naming every skill that
                                  changed, was added, or was removed (a missing
                                  registry, or one with no seal line, both count as
                                  stale too); exit 2 on a usage error
@@ -238,12 +287,13 @@ Options for 'init':
 
 Layers:
   ~/.claude/skills/        Core SDD skills (shared across all projects)
-  .claude/skills/          Project-specific skills (React, Go, etc.)
+  .claude/skills/          Canonical SDD and project-specific skills
+  .agents/skills/          Codex entry-point adapters
   .claude/rules/           Project conventions + model overrides
   .claude/CLAUDE.md        Symlink to SDD_HOME (auto-updates on SDD git pull)
 
-After 'sdd init', start Claude Code and run /init-project to auto-generate
-architecture docs and detect project conventions.
+After 'sdd init', run /init-project in Claude Code or the init-project skill
+in Codex to auto-generate architecture docs and detect project conventions.
 EOF
 }
 
@@ -428,6 +478,8 @@ cmd_init() {
     fi
   fi
 
+  install_runtime_skills "$target" "${mode:-link}"
+
   # ── AGENTS.md: managed skill-routing section (create-or-replace, byte-idempotent) ──
   if write_agents_md_section "$target"; then
     ok "Created AGENTS.md (managed skill-routing section)"
@@ -447,8 +499,8 @@ cmd_init() {
   echo "  .claude/CLAUDE.md         ← Orchestrator config"
   echo ""
   log "Next steps:"
-  echo "  1. Open Claude Code in $target"
-  echo "  2. Run /init-project to auto-detect architecture and conventions"
+  echo "  1. Open Claude Code or Codex in $target"
+  echo "  2. Run the init-project skill to auto-detect architecture and conventions"
   echo "  3. Add project skills to .claude/skills/ (React, Python, etc.)"
   echo "  4. Run /build-registry to generate compact rules from your skills"
   echo "  5. Start working: /sdd-new \"your idea\""
@@ -478,6 +530,7 @@ cmd_update() {
 
   # Update global core skills
   log "Updating global core skills..."
+  mkdir -p "$target/.claude" "$HOME/.claude/skills"
   for skill in $CORE_SKILLS; do
     local global_skill="$HOME/.claude/skills/$skill"
     if [ -L "$global_skill" ]; then
@@ -646,6 +699,10 @@ cmd_update() {
     log "Agents: $added added, $updated updated, $unchanged unchanged, $pruned pruned"
   fi
 
+  local runtime_mode=link
+  if is_copy_install "$target"; then runtime_mode=copy; fi
+  install_runtime_skills "$target" "$runtime_mode"
+
   # ── AGENTS.md: managed skill-routing section (create-or-replace, byte-idempotent) ──
   if write_agents_md_section "$target"; then
     ok "Updated AGENTS.md (managed skill-routing section)"
@@ -665,15 +722,29 @@ cmd_doctor() {
 
   # Check global core skills
   echo ""
-  log "Global core (~/.claude/skills/):"
+  log "Core skills (project-local or ~/.claude/skills/):"
   for skill in $CORE_SKILLS; do
-    if [ -d "$HOME/.claude/skills/$skill" ] || [ -L "$HOME/.claude/skills/$skill" ]; then
+    if [ -d "$target/.claude/skills/$skill" ] || [ -d "$HOME/.claude/skills/$skill" ]; then
       ok "  $skill"
     else
       warn "  $skill — MISSING (run 'sdd init --global')"
-      ((issues++))
+      : $((issues++))
     fi
   done
+
+  echo ""
+  log "Codex adapters:"
+  for skill in $CORE_SKILLS; do
+    [ "$skill" = _shared ] && continue
+    if [ ! -f "$target/.agents/skills/$skill/SKILL.md" ]; then
+      warn "  $skill — MISSING (run 'sdd update')"
+      : $((issues++))
+    fi
+  done
+  if [ ! -f "$target/.claude/skills/_shared/codex-runtime.md" ]; then
+    warn "  Codex runtime adapter — MISSING (run 'sdd update')"
+    : $((issues++))
+  fi
 
   # Check project structure
   echo ""
@@ -683,7 +754,7 @@ cmd_doctor() {
       ok "  $dir/"
     else
       warn "  $dir/ — MISSING (run 'sdd update' to install)"
-      ((issues++))
+      : $((issues++))
     fi
   done
 
@@ -693,7 +764,7 @@ cmd_doctor() {
       ok "  $file"
     else
       warn "  $file — MISSING"
-      ((issues++))
+      : $((issues++))
     fi
   done
 
@@ -711,7 +782,7 @@ cmd_doctor() {
       ok "  .claude/CLAUDE.md (copy — --copy install)"
     else
       warn "  .claude/CLAUDE.md is a regular file — run 'sdd update' to migrate to symlink"
-      ((issues++))
+      : $((issues++))
     fi
   else
     warn "  .claude/CLAUDE.md — MISSING (run 'sdd update' to create symlink)"
@@ -736,7 +807,7 @@ cmd_doctor() {
       agent_name="$(basename "$project_agent")"
       if [ ! -f "$SDD_HOME/.claude/agents/$agent_name" ]; then
         warn "  .claude/agents/$agent_name — orphan (not in upstream). Run 'sdd update' to remove."
-        ((issues++))
+        : $((issues++))
       fi
     done
   fi
@@ -746,7 +817,7 @@ cmd_doctor() {
   if [ -f "$arch_file" ]; then
     if grep -q "TODO" "$arch_file" 2>/dev/null; then
       warn "  architecture-map has TODOs — run /init-project"
-      ((issues++))
+      : $((issues++))
     else
       ok "  architecture-map (populated)"
     fi
@@ -794,12 +865,12 @@ cmd_doctor() {
     ok "  skill-registry.md ($registry_skills compact rule sets)"
     if [ "$project_skills" -gt 0 ] && [ "$registry_skills" -lt "$project_skills" ]; then
       warn "  Registry has fewer skills than installed — run /build-registry"
-      ((issues++))
+      : $((issues++))
     fi
   else
     if [ "$project_skills" -gt 0 ]; then
       warn "  skill-registry.md — MISSING (run /build-registry to generate)"
-      ((issues++))
+      : $((issues++))
     else
       log "  (no project skills installed, registry not needed)"
     fi
@@ -809,7 +880,7 @@ cmd_doctor() {
   echo ""
   log "AGENTS.md:"
   local agents_md="$target/AGENTS.md"
-  if [ -f "$agents_md" ] && grep -qF "$AGENTS_MD_START_MARKER" "$agents_md"; then
+  if [ -f "$agents_md" ] && [ "$(managed_section_shape "$agents_md" "$AGENTS_MD_START_MARKER" "$AGENTS_MD_END_MARKER")" = valid ]; then
     ok "  managed skill-routing section present"
   else
     warn "  managed skill-routing section — MISSING (run 'sdd update')"
@@ -838,7 +909,7 @@ cmd_doctor() {
       ok "  database: ~/.engram/engram.db"
     else
       warn "  database not found — run 'engram setup claude-code'"
-      ((issues++))
+      : $((issues++))
     fi
   else
     warn "  engram not installed — run 'brew install gentleman-programming/tap/engram'"
@@ -1462,6 +1533,16 @@ cmd_state_write() {
     return 3
   fi
 
+  # A passing receipt cannot be issued for an incomplete acceptance contract.
+  # Failed review receipts must remain recordable even when acceptance is open.
+  if [ "$phase" = reviewed ]; then
+    case "$verdict" in
+      PASS|PASS-WITH-WARNINGS)
+        cmd_acceptance_check "$feature_id" >/dev/null || return 1
+        ;;
+    esac
+  fi
+
   local head
   head="$(git rev-parse HEAD 2>/dev/null || true)"
   if [ -z "$head" ]; then
@@ -1663,6 +1744,57 @@ EOF
   return 0
 }
 
+# Verify the explicit acceptance checklist and per-criterion evidence before
+# archiving. Evidence is a traceable reference, not an automated truth verdict.
+cmd_acceptance_check() {
+  if [ "$#" -ne 1 ] || ! validate_feature_id "${1:-}"; then
+    printf 'usage: sdd acceptance-check <feature-id>\n' >&2
+    return 2
+  fi
+  local dir spec
+  dir="$(resolve_feature_dir "$1" "$(pwd)/specs")" || return 3
+  spec="$dir/spec.md"
+  if [ -f "$dir/quick-spec.md" ]; then spec="$dir/quick-spec.md"; fi
+  if [ ! -f "$spec" ] || [ ! -f "$dir/decisions.md" ]; then
+    printf 'error: acceptance requires a spec and decisions.md\n' >&2
+    return 1
+  fi
+  # Comments and fenced examples are not evidence or acceptance rows.
+  awk '
+    FNR == 1 { section=0; comment=0; fence=0 }
+    /^[[:space:]]*<!--/ { comment=1 }
+    comment { if ($0 ~ /-->/) comment=0; next }
+    /^[[:space:]]*```/ { fence=!fence; next }
+    fence { next }
+    FILENAME == ARGV[1] {
+      if ($0 ~ /^## Acceptance Criteria[[:space:]]*$/) { section=1; next }
+      if ($0 ~ /^## /) section=0
+      if (section && $0 ~ /^[[:space:]]*- \[[ xX]\]/) {
+        total++
+        if ($0 !~ /^[[:space:]]*- \[[xX]\]/) unchecked++
+      }
+      next
+    }
+    /^## Acceptance Evidence[[:space:]]*$/ { section=1; next }
+    /^## / { section=0 }
+    section && /^- AC[0-9]+: .+/ {
+      id=$2; sub(/:$/, "", id)
+      evidence[id]=1
+    }
+    END {
+      if (!total) { print "error: no acceptance checklist found"; failed=1 }
+      if (unchecked) { print "error: " unchecked " unchecked acceptance criteria"; failed=1 }
+      for (i=1; i<=total; i++) {
+        if (!("AC" i in evidence)) {
+          print "error: missing acceptance evidence for AC" i; failed=1
+        }
+      }
+      exit failed
+    }
+  ' "$spec" "$dir/decisions.md" >&2 || return 1
+  printf 'ok: acceptance checklist and evidence complete for %s\n' "$1"
+}
+
 # ─── registry-check ──────────────────────────────────────────────────
 
 # plan.md D4: the fingerprint is one HTML comment sealed in the registry's
@@ -1691,6 +1823,9 @@ registry_fingerprint_lines() {
     [ -f "$skill_file" ] || continue
     printf '%s:%s\n' "$skill_name" "$(git hash-object "$skill_file")"
   done | LC_ALL=C sort
+  if [ -f "$skills_dir/skill-map.md" ]; then
+    printf '@skill-map:%s\n' "$(git hash-object "$skills_dir/skill-map.md")"
+  fi
 }
 
 # Prints the exact seal line for $1's CURRENT fingerprint on stdout. This is
@@ -1702,7 +1837,7 @@ registry_fingerprint_lines() {
 registry_seal_line() {
   local target="$1"
   local fingerprints entry list="" first=true
-  fingerprints="$(registry_fingerprint_lines "$target")"
+  fingerprints="$(registry_fingerprint_lines "$target" | LC_ALL=C sort)"
   while IFS= read -r entry; do
     [ -n "$entry" ] || continue
     if $first; then
@@ -1745,7 +1880,7 @@ cmd_registry_check() {
   local current_list
   current_list="$(registry_fingerprint_lines "$target")"
 
-  if [ -z "$current_list" ]; then
+  if [ -z "$current_list" ] && [ ! -f "$target/.claude/skills/skill-registry.md" ]; then
     printf 'ok: no project skills under .claude/skills/ -- nothing to check\n'
     return 0
   fi
@@ -2217,6 +2352,7 @@ case "${1:-help}" in
   status)       shift; cmd_status "$@" ;;
   state-write)  shift; cmd_state_write "$@" ;;
   verify-archive) shift; cmd_verify_archive "$@" ;;
+  acceptance-check) shift; cmd_acceptance_check "$@" ;;
   registry-check) shift; cmd_registry_check "$@" ;;
   domain-vocab) cmd_domain_vocab ;;
   help|--help|-h) usage ;;

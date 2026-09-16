@@ -1,6 +1,6 @@
 # SDD — Spec Driven Development
 
-Boilerplate para trabajar con Claude Code usando un flujo de spec-driven development.
+Boilerplate para trabajar con Claude Code y Codex usando un flujo de spec-driven development.
 
 ## Quick start
 
@@ -32,6 +32,59 @@ Esto escanea el codebase y auto-genera:
 - Conventions (`.claude/rules/conventions.md`)
 - Testing config (`.claude/rules/testing.md`)
 - Git conventions (`.claude/rules/git.md`)
+
+### Usar con Codex
+
+`sdd init` y `sdd update` instalan los cuerpos canónicos en `.claude/skills/`
+y los adaptadores de Codex en `.agents/skills/`. En Codex, usá `$init-project`,
+`$sdd-new "idea"` y `$sdd-next NNN`; en Claude se mantienen los slash commands.
+El adapter traduce las llamadas a skills/agentes y los nombres de herramientas;
+no requiere modelos de Anthropic dentro de Codex. Si no hay subagentes disponibles,
+ejecuta las fases inline y declara la pérdida de aislamiento en `Risks`.
+
+`--copy` incluye los cuerpos locales: no depende de las skills globales para
+resolverlos. `update` preserva cuerpos locales copiados o personalizados; para
+actualizar una copia, revisá e incorporá los cambios upstream. Los adapters SDD
+se regeneran; las skills de Codex propias con nombres coincidentes se preservan
+con un warning. Los symlinks absolutos de instalaciones locales no son portables;
+usá `--copy` para distribuir una instalación dentro del repo.
+
+### Verificación de acceptance
+
+Antes de archivar, `sdd acceptance-check NNN` exige criterios marcados `[x]` en
+`## Acceptance Criteria` y evidencia por criterio en `decisions.md`:
+
+```markdown
+## Acceptance Evidence
+- AC1: `npm test -- sum.test.js` — pasó; cubre cero y operandos negativos.
+```
+
+Los IDs se numeran en orden del checklist. El reviewer escribe esta evidencia a
+partir de verificaciones reales. El CLI comprueba la estructura y completitud;
+no certifica por sí solo la verdad de una afirmación escrita por un agente.
+Un pedido explícito de dejar cambios sin commitear prevalece sobre los defaults
+del flujo. En ese caso el archive queda pendiente, sin mover la feature.
+
+### Pruebas de los runtimes
+
+```bash
+npm test -- --runInBand
+node scripts/smoke-runtimes.js codex
+node scripts/smoke-runtimes.js claude
+```
+
+Las dos últimas son pruebas opt-in que usan los CLI autenticados y consumen sus
+cuotas. Crean un repo temporal y ejecutan las skills reales de registry e
+implementación de una corrección pequeña. Verifican el sello, el mapeo auto,
+la regla de proyecto, preservación/poda de filas, warning stale en Risks, tests ejecutables, evidencia durable y ausencia de commits
+hechos por el agente. El reporte y los logs quedan en la ruta temporal impresa.
+`--prepare` solo arma el fixture; `SDD_SMOKE_TIMEOUT_MS` configura el timeout por
+invocación (180000 por defecto). Un error de login o timeout es un fallo explícito. Claude se ejecuta en modo
+`auto` para que su revisor de permisos evalúe las escrituras del registry en
+`.claude`; `acceptEdits` requiere confirmación interactiva para esas rutas y puede
+bloquear la prueba no interactiva. No se usa bypass de permisos.
+Estas pruebas no certifican entrevistas, review adversarial, HITL ni archive con
+agentes reales; la suite determinista cubre por separado los contratos del CLI.
 
 ### Verificar setup
 

@@ -161,6 +161,16 @@ Apply conservative consolidation:
 
 **Seal the verdict (025/T006)**: right after computing the Final verdict above — before doing anything in Step 5 onward — write the durable receipt so a fresh `/sdd-next` can recover this outcome without re-running review:
 
+Before sealing a passing review, reconcile the acceptance checklist in the resolved
+spec (`spec.md` or `quick-spec.md`) with the review findings. Mark only verified
+criteria `[x]`. In `decisions.md`, maintain `## Acceptance Evidence` with one
+`- AC1: <command/test or artifact reference and observed result>` entry per criterion,
+numbered in checklist order. Evidence must describe observed verification; do not
+invent output or convert a missing check to PASS. Run `sdd acceptance-check $FEATURE_ID`
+and resolve any failure before writing the receipt. Do this before the final review
+commit when commits are authorized, so the receipt seals the final artifact content.
+
+
 | Final verdict | Action |
 |---|---|
 | `PASS` | run `sdd state-write $FEATURE_ID --phase reviewed --verdict PASS` |

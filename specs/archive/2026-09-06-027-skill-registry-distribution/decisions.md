@@ -89,3 +89,31 @@ Date: 2026-09-06
 - **Files simplified**: none (zero-edit pass)
 - **Changes**: Scope resolved to `bin/sdd` only (base `integration/sdd-020-021`, merge-base `f41d54d`; `.claude/CLAUDE.md`, three `SKILL.md` files, six `specs/027-skill-registry-distribution/*.md` files, and `tests/sdd.test.js` excluded per the exclusion filters — SDD artifacts/tests). Reviewed the full delta to `bin/sdd` since the prior zero-edit pass (`git diff 5342618..HEAD -- bin/sdd`): T007's rework of `write_managed_section` is the only change — the presence-based `has_start`/`has_end` guard became a count-based three-way branch (0/0 append, 1/1 replace, else malformed), and the awk replace path gained a CRLF-safe comparison (`cmp = $0; sub(/\r$/, "", cmp)`). Both branches are minimal and map 1:1 onto the documented state machine in the function's header comment; the CRLF strip can't be simplified further without reintroducing judgment-day finding #2. The two `grep -cF ... | tr -d '[:space:]'` calls are technically redundant (empirically verified: `grep -c` on a single file never emits whitespace beyond the trailing newline, which command substitution already strips) but match an existing defensive idiom already used elsewhere in `bin/sdd` for reading string values (the `.parent-branch` sidecar read); editing adversarially-hardened, freshly-re-reviewed marker-merge logic for a cosmetic no-op was judged not worth the risk, consistent with the prior pass's bar for this same file. No dead code, unused params, or duplicated logic found in the changed region.
 - **Baseline**: pass (262/262 tests, 5 suites) | **Post-edit**: n/a (no edits applied, post-validation skipped per step 4.5)
+
+
+## Verification correction — 2026-09-14
+
+El archivo se había archivado con un PASS registrado pero todos los AC sin marcar.
+Se reconcilia ahora el checklist contra la revalidación de esta corrección, sin
+reescribir el registro histórico. Los cambios actuales quedan sin commitear por
+instrucción del usuario.
+
+- Los markers invertidos perdían contenido: se validan líneas exactas, unicidad y
+  orden antes de escribir. Se preservan CRLF, texto exterior y ausencia de newline final.
+- El sello omitía skill-map.md y aceptaba eliminar la última skill sin reconstruir:
+  ahora ambos cambios invalidan el registry.
+- Codex recibe adapters descubribles en .agents/skills y traducción explícita de
+  herramientas/agentes/modelos; los cuerpos siguen siendo compartidos con Claude.
+- `acceptance-check` exige checklist completo y evidencia por criterio. `state-write`
+  no emite un recibo PASS/PASS-WITH-WARNINGS si falla este gate. Archive vuelve a
+  verificarlo antes de mover archivos. La evidencia textual sigue requiriendo revisión.
+
+## Acceptance Evidence
+
+- AC1: `tests/review-regressions.test.js` y la suite de instalación en `tests/sdd.test.js`: pares malformados, CRLF, menciones en prosa, idempotencia y preservación del contenido exterior verificados con archivos reales.
+- AC2: `scripts/smoke-runtimes.js codex` y `claude`: build-registry y registry-maintenance reales pasaron; fila auto creada, mapeo personalizado preservado, fila auto obsoleta podada y fila humana preservada. La rama applies-to conserva además su contrato estático en la suite existente.
+- AC3: `tests/review-regressions.test.js`: agregar/cambiar/eliminar skill-map y eliminar la última skill producen stale; reconstruir el sello vacío vuelve a fresh. La suite existente cubre cambios/add/remove de SKILL.md. Los smoke de Codex y Claude validaron el sello producido por el agente.
+- AC4: smoke ampliado en Codex y Claude: un cambio de skill-map produjo stale; sdd-next terminó implementación con tests verdes y propagó stale al Risks del resultado final. sdd-auto conserva cobertura estática, no ejecución completa con modelo.
+- AC5: suite `tests/sdd.test.js` conserva las pruebas de exclusión de architecture-map y core skills; pasaron.
+- AC6: tests de doctor existentes y `tests/review-regressions.test.js` verifican advertencias por registry stale, sección gestionada inválida y adapter Codex ausente; pasaron.
+- AC7: `npm test -- --runInBand`: suite completa pasó tras las correcciones; el CLI sigue siendo Bash sin dependencia nueva. Los totales finales y pruebas de runtimes se registran en docs/validation-sdd-runtimes.md.

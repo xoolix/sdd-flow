@@ -45,15 +45,10 @@
 // returns 1 for "Unknown command: ..." when the SUBCOMMAND WORD ITSELF is wrong --
 // a typo in prose ("sdd branc", "sdd statu") that a bare exit-2 check does not
 // see, because the dispatch never reaches a subcommand's own argument parsing to
-// raise 2. Verified against every subcommand exercised here (`branch`,
-// `commit-slice`, `state-write` all exit 2 with no args; only an unrecognized
-// subcommand word exits 1) -- there is no runnable candidate in this file whose
-// correct, well-formed invocation returns 1, so failing on it cannot be a false
-// positive. Exit 3/4/5 mean something else went wrong (feature not found, wrong
-// branch, nothing staged) -- real fixture-precondition gaps this minimal fixture
-// may or may not avoid, and never evidence that the DOCUMENTED command line itself
-// (subcommand word + arguments) is wrong. Only exit 1 or exit 2 fails a candidate
-// test; 3/4/5 are left alone on purpose.
+// raise 2. Only an explicit "Unknown command:" error identifies a dispatch typo:
+// registry-check and acceptance-check legitimately return 1 for failed checks.
+// Exit 2 remains a usage error; other runtime/precondition failures do not prove
+// the documented argument syntax is wrong.
 
 const fs = require("fs");
 const os = require("os");
@@ -249,7 +244,7 @@ describe("documented sdd CLI invocations match the real CLI's usage (025/T013)",
           dirtyTheFile(dir);
         }
         const result = runSdd(candidate.tokens.slice(1), dir); // drop the leading "sdd" token
-        if (result.status === 2 || result.status === 1) {
+        if (result.status === 2 || (result.status === 1 && /Unknown command:/.test(result.stderr))) {
           const reason =
             result.status === 2
               ? "exits 2 (usage error) -- the CLI rejects it as written"
