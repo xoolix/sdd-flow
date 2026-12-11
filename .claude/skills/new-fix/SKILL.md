@@ -26,7 +26,7 @@ There is no user-facing entry gate. The only escalation is the silent guard insi
 
 ## Step 0 — Silent mini-scan (before the first question)
 
-Ground yourself in the buggy code. ~30-60 seconds:
+Ground yourself in the buggy code with a few targeted Grep/Read calls:
 
 - `Grep` for the error message, symbol, or route from `$ARGUMENTS`; `Read` the suspect file(s) and the surrounding flow.
 - Form a **root-cause hypothesis** from the code so your questions confirm a theory rather than start from zero.

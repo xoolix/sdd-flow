@@ -20,7 +20,7 @@ A short, code-anchored technical interview. Focus is on **the feature** (behavio
 
 **The line that must not be crossed**: skipping a question because the *code* answered it is grill-me and encouraged. Filling an answer from *memory, prior artifacts, or assumption* without a user turn is the silent-bypass bug and is forbidden (see HARD RULE). Inference comes from code you read this session, never from memory.
 
-## HARD RULE — interview is unconditional
+## HARD RULE — every block must be covered
 
 Every block must be **covered** before writing the spec. Code from Step 0 may resolve a block (record it `code-resolved`, see Interview blocks) — that is the only allowed shortcut. None of the following may shortcut, skip, condense, or batch-fill any block:
 
@@ -42,7 +42,7 @@ If you violate any of the above, the skill has failed regardless of how good the
 
 ## Step 0 — Silent mini-scan
 
-Before the first user-facing turn, ground yourself in the codebase. ~30-60 seconds:
+Before the first user-facing turn, ground yourself in the codebase with a few targeted Glob/Grep/Read calls:
 
 - `Glob` for paths likely affected by the idea (e.g., `**/*Scheduling*`, `**/types.ts`, `**/api*.ts`).
 - `Grep` for symbols/strings from `$ARGUMENTS` (function names, type names, route paths).
