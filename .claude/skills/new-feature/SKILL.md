@@ -181,7 +181,7 @@ Una vez validado GWT/rollback/success:
 3. Si la entrevista destapó incertidumbre técnica real (un contrato upstream desconocido, perf no validada, vendor lock-in sin investigar), recomendá `/research-spike` antes de `/plan-feature`.
 4. Si quedó `PROTOTYPE-REQUIRED`, el `Next` debe ser `/prototype "NNN-feature-name: <question>"`, no `/plan-feature`, hasta que `decisions.md` tenga `PROTOTYPE-RESULT` o `PROTOTYPE-DISMISSED`.
 
-**Size budget**: `spec.md` MUST stay under 650 words. Tables > prose. `clarify.md` no tiene budget — son notas crudas.
+**Length**: `spec.md` is reviewed by the human and read whole by `/plan-feature`, so keep it scannable: tables for requirements and GWT scenarios, prose only where a decision needs its reason. `clarify.md` son notas crudas, sin formato.
 
 ## Engram memory (skip all mem_* calls if Engram unavailable)
 
