@@ -185,4 +185,4 @@ After completing the selected slice, output this summary:
 - Always validate before reporting done. Never skip validations.
 - Always output the result envelope — it provides context for the next run.
 - Document spec divergences as deltas in `decisions.md` — this feeds `/archive-feature` later.
-- The `tasks.md` file MUST stay under 530 words. If updating it, keep it concise.
+- In `tasks.md`, only flip checkboxes and append review-fix tasks; don't reword existing bullets, because `/review-feature` matches them verbatim.

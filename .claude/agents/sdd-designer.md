@@ -33,7 +33,7 @@ Create `specs/$ARGUMENTS/plan.md` using `.specify/templates/plan-template.md` as
 - **Risks and mitigations** — what could go wrong
 - **Open questions** — anything that needs research or user decision
 
-**Size budget**: `plan.md` MUST be under 800 words. Prefer tables over prose.
+**Length**: `plan.md` is read by a human at the discovery checkpoint and passed whole to every implement-task run, so keep it scannable: tables for files, APIs, and risks; prose only for the design decisions and their reasons. Cover what the implementer needs and nothing it can read from the spec.
 
 ## Rules
 - Ground every decision in the exploration findings provided — don't invent state.

@@ -36,10 +36,9 @@ Research topic:
    - **Questions**: Specific questions to answer (refined by clarification phase)
    - **Options**: Alternatives to evaluate
    - **Evaluation criteria**: How to compare options
-   - **Findings**: Launch **parallel agents** to investigate different aspects simultaneously:
-     - Use **general-purpose agents** for web research on each option/question (one agent per option works well)
-     - Use **Explore agents** to analyze relevant parts of the current codebase
-     - Combine findings from all agents into a coherent analysis
+   - **Findings**: Investigate independent options or questions in parallel sub-agents:
+     - **general-purpose agents** for web research
+     - **Explore agents** for the relevant parts of the current codebase
    - **Recommendation**: Clear recommendation with tradeoffs and next step
 7. Present the completed research to the user.
 8. **Engram memory** (skip if Engram unavailable):
@@ -50,7 +49,7 @@ Research topic:
      - If non-obvious findings that would help future work → `mem_save` type: `discovery` — the insight, not the raw finding
    - If linked to a feature: also save with topic_key `sdd/{feature-id}/research`
 
-**Size budget**: The generated `research.md` MUST be under 1000 words. Prefer tables and bullet points over prose. Use comparison matrices for options.
+**Length**: `research.md` is read to make a decision, so lead with the recommendation and compare options in a matrix against the evaluation criteria; keep supporting evidence to what changes the decision.
 
 ## Result envelope
 
