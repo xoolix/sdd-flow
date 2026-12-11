@@ -26,7 +26,7 @@ There is no user-facing entry gate. The only escalation is the silent guard insi
 
 ## Step 0 — Silent mini-scan (before the first question)
 
-Ground yourself in the codebase. ~30-60 seconds:
+Ground yourself in the codebase with a few targeted Glob/Grep/Read calls:
 
 - `Glob` for paths the idea likely touches; `Grep` for symbols/strings from `$ARGUMENTS`; `Read` the top 2-3 most relevant files.
 - The scan is **for you** — do NOT dump file lists or excerpts to the user. Absorb context and reference real names in your questions.
@@ -92,7 +92,7 @@ If drafting the acceptance criteria forces you past 2 G/W/T to capture "done", t
 7. Create empty `specs/NNN-name/decisions.md` with a `# Decisions` header.
 8. Present the completed `quick-spec.md` to the user.
 
-**Size budget**: `quick-spec.md` MUST be <=900 words. Prefer bullets and tables over prose. Be concise.
+**Length**: `quick-spec.md` is the spec, plan, and task list `/implement-task` works from: bullets and tables for behavior, files, and tasks; prose only for decisions and their reasons.
 
 ## Engram memory (skip all `mem_*` calls if Engram unavailable)
 

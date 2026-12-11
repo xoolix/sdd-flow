@@ -26,7 +26,7 @@ There is no user-facing entry gate. The only escalation is the silent guard insi
 
 ## Step 0 — Silent mini-scan (before the first question)
 
-Ground yourself in the buggy code. ~30-60 seconds:
+Ground yourself in the buggy code with a few targeted Grep/Read calls:
 
 - `Grep` for the error message, symbol, or route from `$ARGUMENTS`; `Read` the suspect file(s) and the surrounding flow.
 - Form a **root-cause hypothesis** from the code so your questions confirm a theory rather than start from zero.
@@ -93,7 +93,7 @@ If capturing "done" needs more than 2 G/W/T, the fix outgrew fast-lane — switc
 7. Create empty `specs/NNN-name/decisions.md` with a `# Decisions` header.
 8. Present the completed `quick-spec.md` to the user.
 
-**Size budget**: `quick-spec.md` MUST be <=900 words. Prefer bullets and tables over prose. Be concise.
+**Length**: `quick-spec.md` is the spec, plan, and task list `/implement-task` works from: bullets and tables for behavior, files, and tasks; prose only for decisions and their reasons.
 
 ## Engram memory (skip all `mem_*` calls if Engram unavailable)
 

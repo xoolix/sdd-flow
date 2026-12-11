@@ -29,7 +29,7 @@ Create `specs/$ARGUMENTS/tasks.md` using `.specify/templates/tasks-template.md` 
 - Each task must be concrete and independently verifiable — reference relevant modules/domains, but avoid brittle code snippets.
 - Prefer many thin tracer-bullet slices over broad layer-based tasks.
 
-**Size budget**: `tasks.md` MUST be under 530 words. Keep task descriptions concise.
+Keep each task to its title line plus metadata; detail belongs in `plan.md`, which the implementer also reads.
 
 ## Task structure (per item)
 

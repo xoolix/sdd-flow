@@ -55,7 +55,7 @@ Determine `TDD_MODE` deterministically. It is **ON** if ANY of these is true:
 2. Test files already exist (any `*.test.*`, `*.spec.*`, `*_test.*`, `test_*.*`, or files under `tests/`, `__tests__/`, `spec/`).
 3. `.claude/rules/testing.md` declares a TDD stance (e.g. a `tdd: strict` line or TDD conventions).
 
-**If the repo already has tests or a test framework, `TDD_MODE` is ON — it is not a judgment call.** Run `Glob`/`Bash` to check 1 and 2 before deciding; do not infer from memory.
+Check 1 and 2 with `Glob`/`Bash` before deciding, not from memory: whether the repo has tests decides `TDD_MODE`, not your judgment of the task.
 
 `.claude/rules/testing.md` provides explicit overrides that win over auto-detection: a `tdd: strict` line forces `TDD_MODE` ON (even with no tests yet — introduce the framework and write the failing test first); a `tdd: off` line forces it OFF (test-first stays preferred, not gated). Absent an explicit line, silence never turns `TDD_MODE` OFF when tests/framework exist.
 
@@ -121,7 +121,7 @@ When a task has testable behavior, apply these rules whether or not the repo is 
 4. **Implement the selected task**:
    a. Read and understand the relevant code paths.
    b. **Test-first gate** — before writing implementation code:
-      - **If the task has testable behavior**: write the test first, run it, paste the real failure output, only then implement. **This is mandatory whenever `TDD_MODE` is ON (see TDD detection) — i.e. always, in any repo that already has tests or a test framework.** Implementing testable behavior without a preceding failing test in `TDD_MODE` is a gate violation: stop, write the test, and redo. When `TDD_MODE` is OFF it is strongly preferred.
+      - **If the task has testable behavior**: write the test first, run it, paste the real failure output, only then implement. Required when `TDD_MODE` is ON, because the failing test is the evidence that the test checks the new behavior; if you implemented first, set the change aside, write the test, watch it fail, then restore the change. When `TDD_MODE` is OFF it is preferred.
       - The test must exercise the public interface that users/callers rely on. Do not couple the test to private functions, transient data shape, or implementation-only collaborators.
       - Write exactly one new behavior test at a time. Get it GREEN before adding the next behavior test.
       - **If the task is not testable** (infra, config, migration, exploration, prose docs): document the reason inline in `decisions.md` under a `## Test-skip rationale` heading for that task — one line is enough.
@@ -185,4 +185,4 @@ After completing the selected slice, output this summary:
 - Always validate before reporting done. Never skip validations.
 - Always output the result envelope — it provides context for the next run.
 - Document spec divergences as deltas in `decisions.md` — this feeds `/archive-feature` later.
-- The `tasks.md` file MUST stay under 530 words. If updating it, keep it concise.
+- In `tasks.md`, only flip checkboxes and append review-fix tasks; don't reword existing bullets, because `/review-feature` matches them verbatim.

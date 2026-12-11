@@ -20,7 +20,7 @@ A short, code-anchored technical interview. Focus is on **the feature** (behavio
 
 **The line that must not be crossed**: skipping a question because the *code* answered it is grill-me and encouraged. Filling an answer from *memory, prior artifacts, or assumption* without a user turn is the silent-bypass bug and is forbidden (see HARD RULE). Inference comes from code you read this session, never from memory.
 
-## HARD RULE — interview is unconditional
+## HARD RULE — every block must be covered
 
 Every block must be **covered** before writing the spec. Code from Step 0 may resolve a block (record it `code-resolved`, see Interview blocks) — that is the only allowed shortcut. None of the following may shortcut, skip, condense, or batch-fill any block:
 
@@ -42,7 +42,7 @@ If you violate any of the above, the skill has failed regardless of how good the
 
 ## Step 0 — Silent mini-scan
 
-Before the first user-facing turn, ground yourself in the codebase. ~30-60 seconds:
+Before the first user-facing turn, ground yourself in the codebase with a few targeted Glob/Grep/Read calls:
 
 - `Glob` for paths likely affected by the idea (e.g., `**/*Scheduling*`, `**/types.ts`, `**/api*.ts`).
 - `Grep` for symbols/strings from `$ARGUMENTS` (function names, type names, route paths).
@@ -181,7 +181,7 @@ Una vez validado GWT/rollback/success:
 3. Si la entrevista destapó incertidumbre técnica real (un contrato upstream desconocido, perf no validada, vendor lock-in sin investigar), recomendá `/research-spike` antes de `/plan-feature`.
 4. Si quedó `PROTOTYPE-REQUIRED`, el `Next` debe ser `/prototype "NNN-feature-name: <question>"`, no `/plan-feature`, hasta que `decisions.md` tenga `PROTOTYPE-RESULT` o `PROTOTYPE-DISMISSED`.
 
-**Size budget**: `spec.md` MUST stay under 650 words. Tables > prose. `clarify.md` no tiene budget — son notas crudas.
+**Length**: `spec.md` is reviewed by the human and read whole by `/plan-feature`, so keep it scannable: tables for requirements and GWT scenarios, prose only where a decision needs its reason. `clarify.md` son notas crudas, sin formato.
 
 ## Engram memory (skip all mem_* calls if Engram unavailable)
 

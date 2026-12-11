@@ -26,7 +26,7 @@ You do NOT see the full orchestrator conversation — only the spec + your assig
 
 2. **Code discovery** (thorough):
    - Start from the architecture-map output if provided. Otherwise, use `ls`, `find`, and `Grep` on the top-level structure to locate likely paths for this domain.
-   - Read key files end-to-end. Don't skim.
+   - Read key files end-to-end.
    - Identify the main modules, entry points, data structures, and external boundaries in this domain.
    - Note existing patterns (naming conventions, error handling, test layout).
 
